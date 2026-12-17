@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Byte Bistro Kiosk</title>
+  <style>
+    :root { --ink:#0B0B0B; --paper:#F5F0E8; --cream:#E8E1D6; --orange:#EE6D1C; --green:#9B1D18; --coral:#C53227; --muted:#6B6B66; --line:#6B6B66; --glass:rgba(245,240,232,.92); --op-red:#9B1D18; --sig-red:#C53227; --glow:#FFB326; --stone:#6B6B66; }
+    * { box-sizing:border-box; } body { margin:0; color:var(--ink); background:var(--paper); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+    button { border:0; border-radius:8px; cursor:pointer; font:700 .82rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; text-transform:none; transition:background-color .15s ease,scale .12s ease; } button:disabled { cursor:not-allowed; opacity:.55; } button:active:not(:disabled) { scale:.97; }
+    /* A maxed-out Add keeps its red styling but must not look or feel active. */
+    .item .primary:disabled { cursor:not-allowed; opacity:.55; transform:none; box-shadow:none; }
+    .item .primary:disabled:hover { background:var(--orange); border-color:var(--orange); transform:none; box-shadow:none; }
+    header { padding:.8rem clamp(1rem,3vw,2rem); color:var(--paper); background:var(--ink); border-bottom:2px solid var(--orange); } h1,h2,h3,p { margin-top:0; } h1 { margin-bottom:0; font-size:1.45rem; } header > .eyebrow,header > p:last-child { display:none; } .eyebrow,.label { font:700 .72rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; text-transform:uppercase; }
+    main { width:min(1200px,calc(100% - 2rem)); margin:1rem auto 2rem; } .screen[hidden] { display:none; } .welcome-screen[hidden], .order-type-screen[hidden] { display:none !important; } .screen { opacity:1; transform:scale(1); transition:opacity 300ms cubic-bezier(.2,.7,.2,1), transform 300ms cubic-bezier(.2,.7,.2,1); } .screen.is-leaving { opacity:0; transform:scale(0.95); pointer-events:none; transition:opacity 200ms cubic-bezier(.2,.7,.2,1), transform 200ms cubic-bezier(.2,.7,.2,1); } .screen.is-entering { opacity:0; transform:scale(1.03); pointer-events:none; }
+    .glass { padding:clamp(1rem,3vw,1.75rem); background:var(--paper); border:1px solid var(--cream); border-radius:8px; box-shadow:none; backdrop-filter:none; }
+    .start { display:grid; gap:1.4rem; max-width:760px; margin:5vh auto; text-align:center; } .start h2 { font-size:clamp(2rem,6vw,4.5rem); margin-bottom:0; } .welcome-logo { display:block; width:auto; height:auto; max-width:min(100%,22rem); max-height:28dvh; margin:0 auto; object-fit:contain; } .choice-grid,.category-list,.item-grid,.payment-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.75rem; } .choice { min-height:5rem; color:var(--paper); background:var(--green); font-size:1rem; } .choice:hover,.primary:hover { background:var(--orange); }
+    body.pre-menu header,body.pre-menu footer { display:none; }
+    body.pre-menu main { display:grid; place-items:center; width:100%; min-height:100dvh; margin:0; padding:clamp(1rem,4vh,2rem); }
+    .welcome-screen,.order-type-screen { width:min(100%,36rem); }
+    .welcome-screen { position:fixed; inset:0; z-index:5; width:100%; height:100vh; height:100dvh; min-height:100vh; min-height:100dvh; overflow:hidden; animation:none; }
+    .welcome-screen .welcome-logo { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; max-height:none; margin:0; object-fit:cover; animation:welcome-float 12s ease-in-out infinite alternate; }
+    @keyframes welcome-float { from { transform:translateY(0) scale(1.02); } to { transform:translateY(-4px) scale(1.04); } }
+    .tap-to-order { position:absolute; left:50%; bottom:clamp(1.25rem,6vh,4rem); z-index:1; transform:translateX(-50%); width:min(calc(100% - 2rem),28rem); min-height:6rem; font-size:1.3rem; animation:tap-pulse 3.5s ease-in-out infinite; }
+    @keyframes tap-pulse { 0%,100% { box-shadow:0 0 0 rgba(17,17,17,0); } 50% { box-shadow:0 4px 16px rgba(17,17,17,.16); } }
+    .order-type-screen { position:fixed; inset:0; z-index:5; width:100%; max-width:none; height:100vh; height:100dvh; min-height:100vh; min-height:100dvh; overflow:hidden; display:grid; place-items:center; padding:clamp(1.5rem,4vw,3rem); border:0; border-radius:0; color:var(--paper); background:var(--ink); text-align:center; animation:none; }
+    .order-type-video { position:absolute; inset:0; z-index:0; display:block; width:100%; height:100%; object-fit:cover; pointer-events:none; background:var(--ink); }
+    .order-type-screen::after { content:""; position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,rgba(11,11,11,.62),rgba(11,11,11,.45) 45%,rgba(11,11,11,.68)); pointer-events:none; }
+    .order-type-inner { position:relative; z-index:2; display:grid; gap:1.1rem; width:min(100%,34rem); margin:0 auto; }
+    .order-type-eyebrow { color:var(--glow); }
+    .order-type-copy h2 { color:var(--paper); }
+    .order-type-copy p { color:var(--cream); }
+    .order-type-grid { display:grid; gap:1rem; width:min(100%,32rem); }
+    .order-type-grid .choice { min-height:9rem; font-size:1.3rem; }
+    .toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem; margin-bottom:.75rem; } .toolbar h2 { margin:0; } .secondary,.primary,.payment-choice { min-height:2.8rem; padding:.7rem .9rem; border:1px solid var(--stone); border-radius:7px; background:var(--paper); color:var(--ink); } .primary { color:var(--paper); background:var(--green); border-color:var(--green); } .category-list button.active,.payment-choice.selected { color:var(--paper); background:var(--orange); }
+    #menu-screen { width:100%; }
+    .menu-layout { display:grid; grid-template-columns:165px minmax(0,1fr) 250px; gap:.85rem; align-items:start; }
+    .category-rail,.menu-order { position:sticky; top:.75rem; padding:.75rem; background:var(--paper); border:1px solid var(--cream); border-radius:8px; box-shadow:none; backdrop-filter:none; }
+    .category-rail h3,.menu-order h3 { margin-bottom:.65rem; font-size:.95rem; }
+    .category-list { display:grid; grid-template-columns:1fr; gap:.4rem; }
+    .category-list button { min-height:3rem; padding:.6rem .65rem; text-align:left; font-size:.78rem; border-radius:7px; }
+    .category-list button.active { border-color:var(--orange); box-shadow:inset 3px 0 0 var(--orange); }
+    .menu-catalog { min-width:0; }
+    .menu-catalog .toolbar { padding:.1rem 0 .55rem; }
+    .item-grid { grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:.7rem; }
+    .item { display:flex; flex-direction:column; min-width:0; overflow:hidden; background:var(--paper); border:1px solid var(--cream); border-radius:8px; box-shadow:none; animation:item-enter 350ms cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--item-index,0) * 28ms); }
+    .item:nth-child(2) { animation-delay:30ms; } .item:nth-child(3) { animation-delay:60ms; } .item:nth-child(4) { animation-delay:90ms; } .item:nth-child(5) { animation-delay:120ms; } .item:nth-child(6) { animation-delay:150ms; } .item:nth-child(7) { animation-delay:180ms; }
+    @keyframes item-enter { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes cart-enter { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes cart-exit { to { opacity:0; transform:translateX(6px); } }
+    .menu-order-line,.order-list .line { animation:cart-enter 300ms cubic-bezier(.2,.7,.2,1) both; }
+    .order-list .line.cart-line-out { animation:cart-exit 200ms cubic-bezier(.2,.7,.2,1) both; pointer-events:none; }
+    .item-image { display:block; position:relative; width:100%; height:100%; aspect-ratio:1 / 1; overflow:hidden; padding:0; color:var(--op-red); background:transparent; border:0; border-radius:0; font:400 3.5rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; text-transform:none; }
+    .item-image img { display:block; width:100%; height:100%; object-fit:cover; object-position:center; border:0; }
+    /* Tap-to-view image button: small eye icon pinned to the photo corner. */
+    .item-photo { position:relative; width:100%; aspect-ratio:1 / 1; overflow:hidden; padding:0; border:0; background:var(--cream); }
+    .item-photo .image-view-btn {
+      position:absolute;
+      right:.5rem;
+      bottom:.5rem;
+      z-index:2;
+      display:grid;
+      place-items:center;
+      width:2rem;
+      height:2rem;
+      padding:0;
+      color:#fff;
+      background:rgba(11,11,11,.55);
+      border:1px solid rgba(255,255,255,.5);
+      border-radius:999px;
+      cursor:pointer;
+      opacity:.92;
+      backdrop-filter:blur(2px);
+      transition:background-color .15s ease,transform .15s ease,opacity .15s ease;
+    }
+    .item-photo .image-view-btn:hover { background:rgba(11,11,11,.75); opacity:1; transform:scale(1.06); }
+    .item-photo .image-view-btn:focus-visible { outline:2px solid var(--glow); outline-offset:2px; opacity:1; }
+    .item-photo .image-view-btn svg { width:1rem; height:1rem; display:block; }
+    /* Centered tap-to-view image viewer (replaces the old hover preview). */
+    .image-viewer { position:fixed; inset:0; z-index:2000; display:grid; place-items:center; padding:clamp(1rem,4vw,2.5rem); background:rgba(11,11,11,.72); opacity:0; visibility:hidden; transition:opacity .22s ease,visibility .22s ease; }
+    .image-viewer.open { opacity:1; visibility:visible; }
+    .image-viewer img { display:block; max-width:min(88vw,720px); max-height:min(82vh,720px); width:auto; height:auto; object-fit:contain; object-position:center; border:0; border-radius:.35rem; background:transparent; box-shadow:0 24px 70px rgba(0,0,0,.5); filter:none; opacity:1; transform:scale(.94); transition:transform .26s cubic-bezier(.2,.7,.2,1); }
+    .image-viewer.open img { transform:scale(1); }
+    .image-viewer.closing { opacity:0; visibility:visible; }
+    .image-viewer.closing img { transform:scale(.94); }
+    @media (prefers-reduced-motion: reduce) { .image-viewer,.image-viewer img,.item-photo .image-view-btn { transition:none !important; } }
+    .item-body { display:flex; flex:1; flex-direction:column; gap:.55rem; padding:.75rem; }
+    .item h3 { margin-bottom:0; font-size:.98rem; line-height:1.25; }
+    .item p { flex:1; min-height:0; margin-bottom:.2rem; color:var(--muted); font-size:.82rem; }
+    .item-footer,.line,.summary-row { display:flex; justify-content:space-between; gap:1rem; align-items:center; }
+    .price { font:700 1rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+    .item .primary { min-height:2.8rem; padding:.6rem .8rem; border-radius:7px; }
+    @keyframes order-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
+    .menu-order { max-height:calc(100dvh - 2rem); overflow:auto; animation:order-float 6s cubic-bezier(.2,.7,.2,1) infinite; }
+    .menu-order-list { display:grid; gap:.45rem; max-height:34dvh; overflow:auto; }
+    .menu-order-line { padding-bottom:.45rem; border-bottom:1px solid var(--stone); font-size:.76rem; }
+    .menu-order-line small { display:block; margin-top:.15rem; color:var(--muted); }
+    .order-list { display:grid; gap:.5rem; } .line { padding:.65rem 0; border-bottom:1px solid var(--stone); align-items:flex-start; } .line small,.muted { color:var(--muted); } .quantity { display:flex; align-items:center; gap:.35rem; } .quantity button { min-width:2.25rem; min-height:2.25rem; border-radius:6px; background:var(--cream); } .summary { display:grid; gap:.4rem; margin-top:.75rem; padding-top:.75rem; border-top:1px solid var(--stone); font:700 .85rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; } .grand { font-size:1.05rem; }
+    .actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.65rem; margin-top:1.25rem; } .notice { margin-top:1rem; padding:.8rem; color:var(--paper); background:var(--coral); font:700 .82rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; } .notice.ok { background:var(--green); } .payment-grid { grid-template-columns:repeat(auto-fit,minmax(10rem,1fr)); } .receipt { display:grid; gap:.35rem; margin-top:1.25rem; padding:1rem; background:var(--paper); border:1px dashed var(--ink); } .receipt-items { padding:.7rem 0; margin:.5rem 0; border-top:1px solid var(--stone); border-bottom:1px solid var(--stone); } .status { margin-top:1rem; padding:1rem; color:var(--paper); background:var(--ink); } .status strong { color:var(--glow); } footer { padding:1rem; text-align:center; font:700 .7rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+    @media (max-width:1050px) { .menu-layout { grid-template-columns:130px minmax(0,1fr); gap:.65rem; } .menu-order { grid-column:2; position:sticky; top:auto; bottom:.5rem; z-index:2; max-height:32dvh; } .menu-order-list { max-height:12dvh; } .item-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; } }
+    @media (max-width:700px) {
+      header { padding:.65rem .85rem; }
+      h1 { font-size:1.25rem; }
+      main { width:100%; margin:.5rem 0 0; }
+      .menu-layout { --category-width:5.5rem; grid-template-columns:var(--category-width) minmax(0,1fr); gap:.5rem; padding:0 .5rem; }
+      .category-rail { position:sticky; top:.4rem; z-index:3; padding:.2rem; background:transparent; border:0; }
+      .category-rail h3,.category-rail .eyebrow { display:none; }
+      .category-list { gap:.35rem; }
+      .category-list button { min-height:2.85rem; padding:.35rem .2rem; font-size:.65rem; line-height:1.15; text-align:center; overflow-wrap:anywhere; }
+      .menu-catalog .toolbar { gap:.35rem; padding:.1rem 0 .4rem; }
+      .menu-catalog .toolbar h2 { font-size:1rem; }
+      .item-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+      .item-image { aspect-ratio:1.2; font-size:2rem; }
+      .item-body { gap:.4rem; padding:.55rem; }
+      .item h3 { font-size:.78rem; line-height:1.2; }
+      .item p { display:none; }
+      .item-footer { align-items:center; flex-direction:row; gap:.35rem; }
+      .item .price { font-size:.75rem; }
+      .item .primary { min-height:2.6rem; padding:.45rem; font-size:.7rem; }
+      .menu-order { position:fixed; left:.5rem; right:.5rem; bottom:.5rem; z-index:4; height:25dvh; max-height:13rem; padding:.6rem; }
+      .menu-order .toolbar { gap:.4rem; margin-bottom:.3rem; }
+      .menu-order .toolbar h3 { margin:0; font-size:.9rem; }
+      .menu-order .toolbar .eyebrow { margin:0 0 .2rem; font-size:.6rem; }
+      .menu-order .toolbar .primary { min-height:2.5rem; padding:.45rem .7rem; font-size:.68rem; }
+      .menu-order-list { max-height:7dvh; gap:.25rem; }
+      .menu-order-line { padding-bottom:.2rem; font-size:.67rem; }
+      .menu-order-line small { font-size:.62rem; }
+      .menu-order .summary { gap:.2rem; margin-top:.3rem; padding-top:.3rem; font-size:.68rem; }
+      .menu-order .grand { font-size:.8rem; }
+      .menu-catalog { padding-bottom:27dvh; }
+      .actions { justify-content:stretch; }
+      .actions button { flex:1; }
+    }
+    .empty-state { grid-column:1/-1; padding:1rem .25rem; color:var(--muted); font-size:.9rem; }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } .menu-order { animation:none; } }
+    /* === Apple-inspired minimal override (palette unchanged) === */
+    html { scroll-behavior:smooth; -webkit-text-size-adjust:100%; }
+    body {
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important;
+      font-weight:400; line-height:1.6; letter-spacing:-0.01em;
+      -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    }
+    h1,h2,h3 { letter-spacing:-0.04em; line-height:1.05; font-weight:800; text-wrap:balance; }
+    p { line-height:1.6; font-weight:400; }
+    .eyebrow,.label { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important; font-weight:600 !important; letter-spacing:.14em; font-size:.72rem; color:var(--muted); text-transform:uppercase; }
+    button { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important; text-transform:none !important; letter-spacing:-0.01em !important; font-weight:600 !important; border-radius:980px !important; transition:transform .25s ease,opacity .25s ease,background-color .25s ease,color .25s ease !important; }
+    button:active:not(:disabled) { scale:1; transform:scale(.96) !important; }
+    a,button { -webkit-tap-highlight-color:transparent; }
+    :focus-visible { outline:3px solid var(--glow); outline-offset:2px; }
+    /* Simple uncluttered sticky nav */
+    header { position:sticky; top:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem clamp(1.25rem,5vw,3.5rem) !important; color:var(--ink) !important; background:var(--glass) !important; -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px); border-bottom:1px solid var(--cream) !important; }
+    header h1 { font-size:1.15rem !important; font-weight:800; letter-spacing:-0.03em; }
+    header p:last-child { display:block !important; margin:0; color:var(--muted); font-size:.9rem; font-weight:400; }
+    header .eyebrow { display:block !important; margin:0 0 .15rem; font-size:.68rem; }
+    header > div,.nav-inner { display:flex; align-items:center; gap:1rem; }
+    /* Generous spacious layout, full-width sections */
+    main { width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; }
+    .screen { max-width:1200px; margin:0 auto; padding:clamp(2.5rem,7vw,6rem) clamp(1.25rem,5vw,2.5rem) !important; }
+    #menu-screen,#start-screen,#order-type-screen { max-width:none; padding-left:0 !important; padding-right:0 !important; }
+    .glass { background:var(--paper) !important; border:0 !important; border-radius:28px !important; box-shadow:none !important; max-width:980px; }
+    #item-screen.glass,#order-screen.glass,#review-screen.glass,#payment-screen.glass,#placed-screen.glass { margin-left:auto; margin-right:auto; }
+    footer { padding:2.5rem 1rem 3rem !important; color:var(--muted) !important; background:transparent !important; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important; font-weight:400 !important; letter-spacing:.02em; text-transform:none !important; border-top:1px solid var(--cream); }
+    /* HERO: visually dominant, large food image, short headline, prominent CTA */
+    .welcome-screen { position:relative !important; inset:auto !important; width:100% !important; height:auto !important; min-height:min(92vh,820px) !important; display:grid !important; place-items:center; overflow:hidden; text-align:center; background:var(--ink); border-radius:0 !important; }
+    .welcome-screen .welcome-logo { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; object-fit:cover !important; opacity:.86; animation:welcome-float 18s ease-in-out infinite alternate !important; }
+    .welcome-screen::after { content:""; position:absolute; inset:0; background:linear-gradient(to bottom,rgba(11,11,11,.18),rgba(11,11,11,.38) 55%,rgba(11,11,11,.62)); pointer-events:none; }
+    .hero-copy { position:relative; z-index:2; max-width:46rem; padding:5rem 1.5rem 8rem; color:var(--paper); }
+    .hero-copy h2 { margin:.6rem 0 .8rem; font-size:clamp(2.8rem,8vw,5.5rem); font-weight:800; letter-spacing:-0.05em; line-height:.98; color:var(--paper); }
+    .hero-copy p { margin:0 auto 1.8rem; max-width:34rem; color:var(--cream); font-size:clamp(1rem,2.5vw,1.25rem); line-height:1.55; }
+    .hero-eyebrow { color:var(--paper) !important; opacity:.75; }
+    .tap-to-order { position:relative !important; left:auto !important; bottom:auto !important; transform:none !important; z-index:2; width:auto !important; min-width:min(20rem,80vw); min-height:3.75rem !important; padding:1rem 2.75rem !important; font-size:1.05rem !important; color:var(--paper) !important; background:var(--orange) !important; border-radius:980px !important; box-shadow:none !important; animation:tap-pulse 3.5s ease-in-out infinite; }
+    .tap-to-order:hover { background:var(--op-red) !important; transform:translateY(-1px) !important; opacity:.96; }
+    body.pre-menu header,body.pre-menu footer { display:none; }
+    body.pre-menu main { display:block !important; min-height:auto !important; padding:0 !important; place-items:normal !important; }
+    /* Order type: calm centered choice */
+    .order-type-screen { min-height:72vh; place-items:center; text-align:center; }
+    .order-type-copy { max-width:36rem; margin:0 auto 1.5rem; }
+    .order-type-copy h2 { font-size:clamp(2rem,5vw,3.25rem); margin:.5rem 0 .75rem; }
+    .order-type-copy p { color:var(--stone); margin:0; font-size:1.05rem; }
+    .order-type-grid { width:min(100%,44rem); grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin:0 auto; }
+    .order-type-grid .choice { min-height:7.5rem !important; font-size:1.15rem !important; color:var(--ink) !important; background:var(--paper) !important; border:1px solid var(--cream) !important; border-radius:24px !important; }
+    .order-type-grid .choice:hover { border-color:var(--orange) !important; background:var(--cream) !important; transform:translateY(-2px); }
+    /* MENU: clean, spacious, food-focused */
+    #menu-screen { background:var(--paper); }
+    .menu-layout { max-width:1240px; margin:0 auto; padding:0 clamp(1.25rem,5vw,2.5rem) clamp(3rem,6vw,5rem) !important; grid-template-columns:200px minmax(0,1fr) 300px !important; gap:2rem !important; }
+    .menu-hero { grid-column:1/-1; text-align:center; max-width:52rem; margin:0 auto; padding:clamp(1rem,3vw,2rem) 0 .5rem; }
+    .menu-hero h2 { font-size:clamp(2.2rem,6vw,4rem); margin:.4rem 0 .6rem; }
+    .menu-hero p { color:var(--muted); margin:0; font-size:1.05rem; }
+    .category-rail,.menu-order { position:sticky; top:5rem !important; left:auto !important; right:auto !important; bottom:auto !important; height:auto !important; max-height:calc(100dvh - 7rem); background:var(--paper) !important; border:0 !important; border-radius:24px !important; padding:1.25rem !important; }
+    .category-rail h3,.menu-order h3 { font-size:1.25rem; letter-spacing:-0.03em; }
+    .category-list { gap:.5rem !important; }
+    .category-list button { min-height:3rem !important; padding:.7rem .9rem !important; text-align:left !important; font-size:.95rem !important; border-radius:980px !important; border:1px solid transparent !important; background:transparent !important; color:var(--ink) !important; }
+    .category-list button:hover { background:var(--cream) !important; transform:translateY(-1px); }
+    .category-list button.active { background:var(--ink) !important; color:var(--paper) !important; border-color:var(--ink) !important; box-shadow:none !important; }
+    .menu-catalog .toolbar h2 { font-size:clamp(1.7rem,3.5vw,2.5rem); }
+    .item-grid { grid-template-columns:repeat(auto-fill,minmax(240px,1fr)) !important; gap:1.25rem !important; }
+    .item { border:0 !important; border-radius:24px !important; background:var(--paper) !important; overflow:hidden; transition:transform .3s ease,opacity .3s ease !important; }
+    .item:hover { transform:translateY(-4px) scale(1.01); }
+    .item-image { aspect-ratio:4/3 !important; background:var(--cream) !important; font-size:3rem !important; border-radius:0 !important; overflow:hidden; transition:transform .35s ease,opacity .35s ease !important; }
+    .item:hover .item-image { transform:scale(1.02); }
+    .item-image img { transition:transform .5s ease; }
+    .item:hover .item-image img { transform:scale(1.04); }
+    .item-body { gap:.5rem !important; padding:1.1rem 1.1rem 1.25rem !important; }
+    .item h3 { font-size:1.08rem !important; line-height:1.25 !important; font-weight:700; }
+    .item-footer { margin-top:.35rem; }
+    .price { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important; font-weight:700 !important; font-size:1.02rem !important; }
+    .item .primary { min-height:2.6rem !important; padding:.65rem 1.3rem !important; background:var(--orange) !important; border-color:var(--orange) !important; color:var(--paper) !important; }
+    .item .primary:hover { background:var(--coral) !important; border-color:var(--coral) !important; transform:translateY(-1px); opacity:.97; }
+    .item p { color:var(--stone) !important; font-size:.92rem !important; line-height:1.55 !important; display:block !important; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .secondary { background:var(--paper) !important; border:1px solid var(--cream) !important; color:var(--ink) !important; }
+    .secondary:hover { border-color:var(--ink) !important; transform:translateY(-1px); }
+    .primary { background:var(--op-red) !important; border-color:var(--op-red) !important; color:var(--paper) !important; min-height:3rem; padding:.85rem 1.6rem !important; font-size:.95rem !important; }
+    .primary:hover { background:var(--orange) !important; border-color:var(--orange) !important; transform:translateY(-1px); }
+    .menu-order { max-height:calc(100dvh - 7rem) !important; animation:none !important; }
+    .menu-order.bump { animation:cart-bump .35s ease !important; }
+    @keyframes cart-bump { 0% { transform:scale(1); } 35% { transform:scale(1.015); } 100% { transform:scale(1); } }
+    #menu-cart.added { background:var(--orange) !important; border-color:var(--orange) !important; }
+    .cart-toast { position:fixed; left:50%; bottom:1.5rem; transform:translateX(-50%) translateY(12px); z-index:60; padding:.85rem 1.4rem; color:var(--paper); background:var(--ink); border-radius:980px; font-size:.92rem; font-weight:600; opacity:0; pointer-events:none; transition:opacity .3s ease,transform .3s ease; }
+    .cart-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+    .item.is-out .item-image { position:relative; }
+    .item.is-out .item-image img,.item.is-out .item-image span { opacity:.55; }
+    .oos-badge { position:absolute; top:.55rem; left:.55rem; z-index:2; padding:.28rem .6rem; color:var(--paper); background:var(--green); border-radius:999px; font:700 .68rem -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; letter-spacing:.04em; text-transform:uppercase; }
+    .item.is-out .primary:disabled { background:var(--stone) !important; border-color:var(--stone) !important; color:var(--paper) !important; opacity:.85; cursor:not-allowed; transform:none; }
+    .menu-order-list,.order-list { gap:.65rem !important; }
+    .line { padding:.9rem 0 !important; }
+    .quantity button { background:var(--cream) !important; border-radius:980px !important; min-width:2.4rem !important; min-height:2.4rem !important; }
+    .quantity button:hover { background:var(--glow) !important; }
+    .summary { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important; }
+    .notice { border-radius:16px !important; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important; font-weight:600 !important; text-transform:none !important; }
+    .payment-grid { gap:.8rem !important; }
+    .payment-choice { min-height:4rem !important; border-radius:20px !important; border:1px solid var(--cream) !important; font-size:.95rem !important; }
+    .payment-choice:hover { border-color:var(--ink) !important; transform:translateY(-1px); }
+    .payment-choice.selected { background:var(--ink) !important; border-color:var(--ink) !important; color:var(--paper) !important; }
+    .receipt { border:1px solid var(--cream) !important; border-radius:20px !important; background:var(--paper) !important; }
+    .status { border-radius:20px !important; }
+    .reveal { opacity:0; transform:translateY(18px); transition:opacity .6s ease,transform .6s ease; }
+    .reveal.is-visible { opacity:1; transform:none; }
+    #items.switching { opacity:0; transform:translateY(8px); transition:opacity .18s ease,transform .18s ease; }
+    @media (max-width:1050px) { .menu-layout { grid-template-columns:160px minmax(0,1fr) !important; } .menu-order { grid-column:2; } }
+    @media (max-width:700px) {
+      .hero-copy { padding:4rem 1.25rem 6.5rem; }
+      .order-type-grid { grid-template-columns:1fr; }
+      .menu-layout { grid-template-columns:minmax(0,1fr) !important; gap:1rem !important; }
+      .category-rail { position:sticky; top:4.2rem; z-index:5; border-radius:18px !important; padding:.7rem !important; }
+      .category-list { grid-template-columns:1fr 1fr; display:grid !important; }
+      .category-list button { text-align:center !important; min-height:2.7rem !important; font-size:.82rem !important; }
+      .item-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:.8rem !important; }
+      .item p { display:block !important; font-size:.8rem !important; -webkit-line-clamp:2; }
+      .item h3 { font-size:.9rem !important; }
+      .menu-order { position:sticky !important; bottom:1rem !important; height:auto !important; max-height:none !important; }
+      .actions button { flex:1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+      html { scroll-behavior:auto; }
+      .welcome-screen .welcome-logo,.tap-to-order,.menu-order { animation:none !important; }
+      .reveal { opacity:1 !important; transform:none !important; }
+    }
+    /* === FAST-FOOD KIOSK UI — ONLY required palette, no off-palette literals === */
+    :root { --ink:#0B0B0B; --paper:#F5F0E8; --cream:#E8E1D6; --op-red:#9B1D18; --sig-red:#C53227; --orange:#EE6D1C; --glow:#FFB326; --stone:#6B6B66; }
+    html { scroll-behavior:smooth; }
+    body { background:var(--paper) !important; color:var(--ink) !important; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important; }
+    h1,h2,h3 { letter-spacing:-0.02em; line-height:1.08; font-weight:800; }
+    button { font-family:inherit !important; text-transform:none !important; border-radius:18px !important; font-weight:800 !important; min-height:3.25rem; transition:transform .18s ease,background-color .18s ease,opacity .18s ease !important; }
+    button:active:not(:disabled) { transform:scale(.96) !important; }
+    :focus-visible { outline:3px solid var(--glow); outline-offset:2px; }
+    header { position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.85rem clamp(1rem,4vw,2.5rem) !important; color:var(--paper) !important; background:var(--ink) !important; border-bottom:6px solid var(--sig-red) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+    header h1 { font-size:clamp(1.4rem,3vw,2rem) !important; color:var(--paper) !important; margin:0; }
+    header .eyebrow { color:var(--glow) !important; margin:0 0 .2rem; font-size:.72rem; letter-spacing:.14em; }
+    header p:last-child { display:block !important; margin:0; color:var(--cream) !important; font-weight:600; font-size:.95rem; }
+    main { width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; }
+    .screen { max-width:1280px; margin:0 auto; padding:1.5rem clamp(1rem,4vw,2.5rem) 3rem !important; }
+    .glass { background:var(--paper) !important; border:2px solid var(--cream) !important; border-radius:28px !important; box-shadow:none !important; }
+    footer { background:var(--ink) !important; color:var(--cream) !important; border:0 !important; text-align:center; font-weight:600; }
+    /* Hero / start: bold kiosk welcome with promo energy */
+    #start-screen,.welcome-screen { max-width:none !important; padding:0 !important; }
+    .welcome-screen { position:relative !important; inset:auto !important; width:100% !important; min-height:100dvh !important; display:grid !important; place-items:center; overflow:hidden; text-align:center; background:var(--ink) !important; border-radius:0 !important; }
+    .welcome-screen .welcome-logo { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; object-fit:cover !important; opacity:.55 !important; animation:welcome-float 18s ease-in-out infinite alternate !important; }
+    /* Top logo: gentle hover zoom. Uses the standalone `scale` property (already used
+       by buttons above) because the welcome-float keyframes own `transform`, so a
+       :hover transform would be silently ignored. .welcome-screen clips with
+       overflow:hidden, so the zoom never reflows the page. */
+    .welcome-screen .welcome-logo { transition:scale .28s cubic-bezier(.2,.7,.2,1),filter .28s ease; }
+    .welcome-screen .welcome-logo:hover { scale:1.03; filter:brightness(1.04); }
+    .welcome-screen::after { content:""; position:absolute; inset:0; background:linear-gradient(to bottom,rgba(11,11,11,.15),rgba(11,11,11,.55) 60%,rgba(11,11,11,.82)); pointer-events:none; }
+    .hero-copy { position:relative; z-index:2; max-width:52rem; padding:4.5rem 1.5rem 5rem; color:var(--paper); }
+    .hero-copy h2 { margin:.7rem 0 .8rem; font-size:clamp(2.8rem,8vw,5.2rem); line-height:.98; color:var(--paper); }
+    .hero-copy p { margin:0 auto 1rem; max-width:36rem; color:var(--cream); font-size:clamp(1.05rem,2.6vw,1.3rem); font-weight:500; }
+    .hero-eyebrow { color:var(--glow) !important; opacity:1 !important; }
+    .hero-promo { display:inline-flex; align-items:center; gap:.6rem; margin:0 auto 1.4rem; padding:.65rem 1.2rem; background:var(--glow); color:var(--ink); border-radius:980px; font-weight:800; font-size:.95rem; }
+    .tap-to-order { position:relative !important; left:auto !important; bottom:auto !important; transform:none !important; min-width:min(24rem,84vw); min-height:4.5rem !important; padding:1.1rem 2.5rem !important; font-size:1.35rem !important; color:var(--paper) !important; background:var(--sig-red) !important; border-radius:980px !important; box-shadow:none !important; }
+    .tap-to-order:hover { background:var(--op-red) !important; transform:translateY(-2px) !important; }
+    body.pre-menu header,body.pre-menu footer { display:none; }
+    body.pre-menu main { display:block !important; min-height:auto !important; padding:0 !important; }
+    /* Order type: big kiosk choices */
+    .order-type-screen { min-height:100vh; min-height:100dvh; place-items:center; text-align:center; }
+    .order-type-copy h2 { font-size:clamp(2.2rem,6vw,3.8rem); margin:.5rem 0 .6rem; }
+    .order-type-copy p { color:var(--cream); font-size:1.1rem; }
+    .order-type-grid { width:min(100%,52rem); grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin:0 auto; }
+    .order-type-grid .choice { min-height:9rem !important; font-size:1.5rem !important; color:var(--paper) !important; background:var(--op-red) !important; border:3px solid var(--op-red) !important; border-radius:24px !important; }
+    .order-type-grid .choice:last-child { background:var(--orange) !important; border-color:var(--orange) !important; }
+    .order-type-grid .choice:hover { transform:translateY(-3px); }
+    /* Menu kiosk layout */
+    #menu-screen { max-width:none !important; padding:0 !important; background:var(--paper); }
+    .menu-layout { max-width:1320px; margin:0 auto; padding:1.25rem clamp(1rem,4vw,2.5rem) 3rem !important; grid-template-columns:250px minmax(0,1fr) 340px !important; grid-template-areas:"promo promo promo" "categories hero order" "categories catalog order"; gap:1.25rem !important; align-items:start; }
+    .promo-banner { grid-area:promo; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:1.4rem clamp(1.2rem,3vw,2rem); background:var(--ink); color:var(--paper); border-radius:24px; }
+    .promo-banner h2 { margin:.2rem 0 .3rem; font-size:clamp(1.8rem,4.5vw,3rem); color:var(--paper); }
+    .promo-banner p { margin:0; color:var(--cream); font-size:1.05rem; }
+    .promo-tag { display:inline-block; padding:.35rem .9rem; background:var(--glow); color:var(--ink); border-radius:980px; font-weight:800; font-size:.85rem; }
+    .promo-cta { padding:1rem 2rem !important; font-size:1.1rem !important; background:var(--sig-red) !important; color:var(--paper) !important; border-radius:980px !important; }
+    .promo-cta:hover { background:var(--orange) !important; }
+    /* Top banner: restrained hover lift. It is not a button, so it only gains a soft
+       shadow and the smallest possible scale - no cursor or affordance change. */
+    .promo-banner { transition:scale .28s cubic-bezier(.2,.7,.2,1),box-shadow .28s ease; }
+    .promo-banner:hover { scale:1.01; box-shadow:0 16px 40px rgba(11,11,11,.12); }
+    .category-rail,.menu-order { position:sticky; top:5.5rem !important; left:auto !important; right:auto !important; bottom:auto !important; height:auto !important; background:var(--paper) !important; border:2px solid var(--cream) !important; border-radius:24px !important; padding:1.1rem !important; }
+    .category-rail { grid-area:categories; }
+    .menu-hero { grid-area:hero; }
+    .menu-catalog { grid-area:catalog; min-width:0; }
+    .menu-order { grid-area:order; }
+    .category-rail h3 { font-size:1.4rem; }
+    .category-list { gap:.65rem !important; }
+    .category-list button { min-height:4rem !important; padding:.8rem 1rem !important; text-align:left !important; font-size:1.05rem !important; background:var(--cream) !important; color:var(--ink) !important; border:2px solid transparent !important; border-radius:18px !important; }
+    .category-list button:hover { transform:translateY(-2px); background:var(--paper) !important; border-color:var(--glow) !important; }
+    .category-list button.active { background:var(--sig-red) !important; border-color:var(--sig-red) !important; color:var(--paper) !important; box-shadow:none !important; }
+    .menu-catalog .toolbar h2 { font-size:clamp(1.9rem,4vw,2.9rem); }
+    .item-grid { grid-template-columns:repeat(auto-fill,minmax(200px,1fr)) !important; gap:1.25rem !important; }
+    .item { border:2px solid var(--cream) !important; border-radius:24px !important; background:var(--paper) !important; overflow:hidden; transition:transform .2s ease !important; }
+    .item:hover { transform:translateY(-5px); border-color:var(--glow) !important; }
+    .item-image { aspect-ratio:16/10 !important; font-size:3.4rem !important; background:var(--cream) !important; border-radius:0 !important; }
+    .item-body { padding:1.1rem 1.1rem 1.25rem !important; gap:.55rem !important; }
+    .item h3 { font-size:1.2rem !important; line-height:1.2 !important; }
+    .price { color:var(--sig-red) !important; font-size:1.35rem !important; font-weight:800 !important; font-family:inherit !important; }
+    .item .primary { width:100%; min-height:3.5rem !important; font-size:1.1rem !important; background:var(--orange) !important; border-color:var(--orange) !important; color:var(--paper) !important; border-radius:16px !important; }
+    .item .primary:hover:not(:disabled) { background:var(--sig-red) !important; border-color:var(--sig-red) !important; transform:translateY(-2px); }
+    .item .primary:disabled,.item .primary:disabled:hover { background:var(--orange) !important; border-color:var(--orange) !important; transform:none !important; box-shadow:none !important; cursor:not-allowed; }
+    .secondary { background:var(--cream) !important; border:2px solid var(--cream) !important; color:var(--ink) !important; }
+    .secondary:hover { border-color:var(--ink) !important; transform:translateY(-1px); }
+    .primary { background:var(--sig-red) !important; border-color:var(--sig-red) !important; color:var(--paper) !important; min-height:3.75rem; padding:1rem 1.8rem !important; font-size:1.1rem !important; border-radius:18px !important; }
+    .primary:hover { background:var(--op-red) !important; border-color:var(--op-red) !important; }
+    .menu-order { max-height:calc(100dvh - 8rem) !important; animation:none !important; border-color:var(--glow) !important; }
+    .menu-order.bump { animation:cart-bump .35s ease !important; }
+    #menu-cart.added { background:var(--glow) !important; border-color:var(--glow) !important; color:var(--ink) !important; }
+    .cart-toast { background:var(--ink) !important; color:var(--paper) !important; border:2px solid var(--glow); font-size:1rem; }
+    .quantity button { background:var(--cream) !important; color:var(--ink) !important; border-radius:14px !important; min-width:3rem !important; min-height:3rem !important; font-size:1.2rem !important; }
+    .quantity button:hover { background:var(--glow) !important; }
+    .summary-row.grand { color:var(--sig-red); font-size:1.35rem; }
+    .payment-choice { min-height:4.5rem !important; font-size:1.05rem !important; background:var(--cream) !important; border:2px solid var(--cream) !important; border-radius:18px !important; color:var(--ink) !important; }
+    .payment-choice.selected { background:var(--ink) !important; border-color:var(--ink) !important; color:var(--glow) !important; }
+    .notice { background:var(--cream) !important; color:var(--op-red) !important; border-left:6px solid var(--sig-red) !important; text-transform:none !important; font-weight:700 !important; border-radius:16px !important; font-family:inherit !important; }
+    .notice.ok { color:var(--op-red) !important; border-left-color:var(--glow) !important; }
+    .receipt { background:var(--paper) !important; border:2px dashed var(--stone) !important; border-radius:18px !important; }
+    .status { background:var(--cream) !important; border-radius:18px !important; }
+    /* Palette enforcement: neutralize any earlier off-palette literals */
+    .glass,#item-screen.glass,#order-screen.glass,#review-screen.glass,#payment-screen.glass,#placed-screen.glass { background:var(--paper) !important; border:2px solid var(--cream) !important; }
+    .order-type-grid .choice:hover { background:var(--op-red) !important; border-color:var(--op-red) !important; color:var(--paper) !important; }
+    .order-type-grid .choice:last-child:hover { background:var(--orange) !important; border-color:var(--orange) !important; }
+    .tap-to-order { animation:none !important; box-shadow:none !important; }
+    .item .primary,.primary,.tap-to-order,.promo-cta { box-shadow:none !important; }
+    .receipt { background:var(--paper) !important; }
+    body,button,.eyebrow,.label,.notice,.summary,.price { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important; }
+    @media (max-width:1050px) { .menu-layout { grid-template-columns:200px minmax(0,1fr) !important; grid-template-areas:"promo promo" "categories hero" "categories catalog" "order order"; } }
+    @media (max-width:700px) {
+      .hero-copy { padding:3.5rem 1.25rem 4.5rem; }
+      .order-type-grid { grid-template-columns:1fr; }
+      .order-type-grid .choice { min-height:6.5rem !important; font-size:1.25rem !important; }
+      .menu-layout { grid-template-columns:5.5rem minmax(0,1fr) !important; grid-template-areas:"promo promo" "categories hero" "categories catalog" "order order"; }
+      .promo-banner { border-radius:20px; }
+      .category-rail { position:sticky; top:4.6rem; z-index:6; padding:.45rem !important; }
+      .category-list { display:grid !important; grid-template-columns:1fr !important; }
+      .category-list button { min-height:3.5rem !important; text-align:center !important; font-size:.95rem !important; }
+      .item-grid { grid-template-columns:repeat(auto-fill,minmax(200px,1fr)) !important; gap:.85rem !important; }
+      .item h3 { font-size:1rem !important; }
+      .price { font-size:1.15rem !important; }
+      .menu-order { position:sticky !important; bottom:.9rem !important; }
+      .actions { display:flex; gap:.7rem; flex-wrap:wrap; }
+      .actions button { flex:1; }
+    }
+    /* Final kiosk presentation polish */
+    .screen { transition-timing-function:cubic-bezier(.2,.7,.2,1); }
+    .screen.glass { border:1px solid var(--cream) !important; border-radius:24px !important; box-shadow:0 16px 40px rgba(11,11,11,.06) !important; }
+    .welcome-screen .welcome-logo { object-position:center 48% !important; }
+    .hero-copy { text-shadow:0 1px 18px rgba(11,11,11,.18); }
+    .hero-copy h2 { text-wrap:balance; }
+    .tap-to-order { box-shadow:0 10px 28px rgba(11,11,11,.2) !important; transition:transform .24s ease,background-color .24s ease,box-shadow .24s ease !important; }
+    .tap-to-order:hover { box-shadow:0 14px 34px rgba(11,11,11,.26) !important; }
+    .order-type-grid .choice { box-shadow:0 8px 26px rgba(11,11,11,.055); transition:transform .24s ease,border-color .24s ease,background-color .24s ease,box-shadow .24s ease !important; }
+    .order-type-grid .choice:hover { box-shadow:0 14px 32px rgba(11,11,11,.1); }
+    .promo-banner { box-shadow:0 12px 32px rgba(11,11,11,.08); }
+    .category-rail { box-shadow:0 10px 28px rgba(11,11,11,.045) !important; }
+    .category-list button { line-height:1.25; transition:transform .22s ease,background-color .22s ease,color .22s ease,border-color .22s ease !important; }
+    .menu-catalog .toolbar { align-items:center; margin-bottom:1rem; }
+    .menu-catalog .toolbar h2 { text-wrap:balance; }
+    .item-grid { align-items:stretch; }
+    .item { box-shadow:0 8px 26px rgba(11,11,11,.055) !important; transition:transform .28s cubic-bezier(.2,.7,.2,1),box-shadow .28s ease,border-color .28s ease !important; }
+    .item:hover { transform:translateY(-5px) scale(1.008); box-shadow:0 18px 36px rgba(11,11,11,.12) !important; }
+    .item:focus-within { border-color:var(--glow) !important; box-shadow:0 0 0 3px rgba(255,179,38,.2) !important; }
+    /* Hovering a food picture must not open, enlarge, or float a picture.
+       The tap-to-view icon button opens the centered viewer instead. */
+    .item:hover .item-image,
+    .item:focus-within .item-image {
+      transition:box-shadow .28s ease;
+      box-shadow:inset 0 0 0 2px rgba(255,255,255,.65);
+    }
+    .item-image { background:linear-gradient(135deg,var(--cream),var(--paper)) !important; }
+    .item-image img { display:block; object-position:center; transition:transform .45s cubic-bezier(.2,.7,.2,1),opacity .25s ease; }
+    .item-image span { display:block; filter:drop-shadow(0 5px 8px rgba(11,11,11,.12)); transition:transform .35s ease; }
+    .item:hover .item-image span { transform:scale(1.08) rotate(-3deg); }
+    .item-body { gap:.7rem !important; }
+    .item h3 { text-wrap:balance; }
+    .item p { min-height:2.8em; }
+    .item-footer { align-items:center; gap:.75rem; }
+    .price { white-space:nowrap; }
+    .item .primary { box-shadow:0 4px 12px rgba(238,109,28,.16); transition:transform .2s ease,background-color .2s ease,box-shadow .2s ease !important; }
+    .item .primary:hover { box-shadow:0 7px 16px rgba(197,50,39,.2); }
+    .menu-order { box-shadow:0 16px 38px rgba(11,11,11,.08) !important; transition:box-shadow .25s ease,border-color .25s ease !important; }
+    .menu-order .toolbar { padding-bottom:.8rem; border-bottom:1px solid var(--cream); }
+    .menu-order-list:empty { min-height:.5rem; }
+    .menu-order-line { overflow-wrap:anywhere; }
+    .menu-order-line .summary-row { align-items:flex-start; }
+    .summary-row { gap:.75rem; }
+    .summary-row strong { text-align:right; }
+    .menu-order .grand { margin-top:.2rem; padding-top:.6rem; border-top:1px solid var(--cream); }
+    #menu-cart { min-width:7.5rem; box-shadow:0 5px 14px rgba(155,29,24,.14); transition:transform .22s ease,background-color .22s ease,box-shadow .22s ease !important; }
+    #menu-cart:hover { box-shadow:0 8px 18px rgba(155,29,24,.22); }
+    .cart-toast { box-shadow:0 12px 32px rgba(11,11,11,.2); }
+    .screen.glass .toolbar { align-items:center; }
+    .screen.glass h2 { text-wrap:balance; }
+    .payment-choice { transition:transform .22s ease,border-color .22s ease,background-color .22s ease,color .22s ease,box-shadow .22s ease !important; }
+    .payment-choice:hover { box-shadow:0 8px 20px rgba(11,11,11,.07); }
+    button:disabled { cursor:progress; opacity:.62; }
+    #pay-now:disabled { display:inline-flex; align-items:center; justify-content:center; gap:.65rem; }
+    #pay-now:disabled::after { width:.9rem; height:.9rem; content:""; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:payment-wait .8s linear infinite; }
+    @keyframes payment-wait { to { transform:rotate(360deg); } }
+    @media (max-width:700px) {
+      .category-list button { min-height:3.25rem !important; padding:.45rem .35rem !important; font-size:.75rem !important; line-height:1.2; overflow-wrap:normal; }
+      .menu-order { box-shadow:0 10px 32px rgba(11,11,11,.14) !important; }
+      .item { box-shadow:0 5px 18px rgba(11,11,11,.07) !important; }
+      .item-body { gap:.45rem !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .screen,.item,.item-image img,.item-image span,.category-list button,.payment-choice,#menu-cart { transition:none !important; }
+      #pay-now:disabled::after { animation:none; }
+    }
+    /* Receipt presentation */
+    #receipt.receipt { display:block; position:relative; width:min(100%,24rem); margin:1.75rem auto; padding:1.6rem clamp(1.25rem,5vw,1.8rem); color:var(--ink) !important; background:var(--paper) !important; border:1px solid var(--cream) !important; border-radius:8px !important; box-shadow:0 24px 52px rgba(11,11,11,.17),0 5px 14px rgba(11,11,11,.08) !important; }
+    /* Thermal receipt printing.
+       #receipt-feed is only the printer slot: it never clips, moves or restyles the
+       receipt, it just hosts the leading edge that rides down the paper. The paper is
+       revealed by a clip-path sweep that starts fully clipped at the top and opens
+       downwards, so the receipt content itself never moves - only the visible window
+       grows, top to bottom, exactly like paper feeding out of a thermal printer.
+       The sweep is driven from JS (startReceiptPrint), which also runs the synthesised
+       printer buzz and stops it on the final frame. Once it finishes the clip-path is
+       cleared and the complete receipt stays visible, so layout, typography, colours,
+       receipt data and page scrolling are all left exactly as they were. */
+    .receipt-feed { position:relative; }
+    .receipt-feed > .receipt.receipt { margin-top:0; }
+    #receipt.receipt.receipt-printing { will-change:clip-path; }
+    .receipt-feed::before, .receipt-feed::after {
+      content:''; position:absolute; left:0; right:0; top:var(--feed-edge,0%);
+      pointer-events:none; opacity:0; transition:opacity .16s ease;
+    }
+    /* soft shadow the slot lip casts onto the paper just behind the leading edge */
+    .receipt-feed::before {
+      height:22px; transform:translateY(-100%);
+      background:linear-gradient(to bottom, rgba(11,11,11,0), rgba(11,11,11,.2));
+    }
+    /* crisp leading edge of the paper currently being printed */
+    .receipt-feed::after { height:1px; background:var(--ink); }
+    .receipt-feed.is-printing::before { opacity:1; }
+    .receipt-feed.is-printing::after { opacity:.3; }
+    @media (prefers-reduced-motion: reduce) { .receipt-feed::before, .receipt-feed::after { display:none; } }
+    #placed-screen .status { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); width:min(100%,48rem); margin:1rem auto 0; align-items:center; gap:.55rem 1rem; padding:1.1rem; color:var(--ink) !important; }
+    #placed-screen .status > p:not(#waiting-message) { margin:0; color:var(--stone); font-size:.88rem; font-weight:700; }
+    #placed-screen .status > strong { justify-self:start; max-width:100%; padding:.35rem .7rem; color:var(--ink) !important; background:var(--paper); border-radius:10px; overflow-wrap:anywhere; }
+    #placed-screen .status > p:first-of-type,#placed-screen #placed-number { grid-column:1/-1; }
+    #placed-screen #placed-number { justify-self:stretch; color:var(--glow) !important; background:var(--ink) !important; font-size:1.1rem; }
+    #placed-screen #placed-status { color:var(--paper) !important; background:var(--sig-red) !important; }
+    #placed-screen #waiting-message { grid-column:1/-1; margin:.3rem 0 0; padding-top:.7rem; border-top:1px solid var(--stone); color:var(--stone); line-height:1.45; }
+    .receipt-header { padding-bottom:1rem; text-align:center; border-bottom:1px dashed var(--stone); }
+    .receipt-brand { display:block; margin:0 0 .25rem; font-size:1.3rem; font-weight:800; }
+    .receipt-caption { margin:0 0 .8rem !important; color:var(--stone) !important; font-size:.68rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .receipt-meta,.receipt-line,.receipt-row { display:flex; justify-content:space-between; gap:.8rem; }
+    .receipt-meta { margin-top:.35rem; font-size:.78rem; }
+    .receipt-meta strong,.receipt-row strong { text-align:right; overflow-wrap:anywhere; }
+    .receipt-section { padding:.85rem 0; border-bottom:1px dashed var(--stone); }
+    .receipt-section h4 { margin:0 0 .5rem; font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+    .receipt-line { align-items:flex-start; padding:.45rem 0; font-size:.8rem; }
+    .receipt-line-detail { display:block; margin-top:.15rem; color:var(--stone); font-size:.73rem; }
+    .receipt-line-total { flex:none; }
+    .receipt-totals .receipt-row,.receipt-payment .receipt-row { padding:.22rem 0; font-size:.8rem; }
+    .receipt-totals .receipt-grand { margin-top:.4rem; padding-top:.6rem; border-top:1px solid var(--ink); font-size:1.08rem; font-weight:800; }
+    .receipt-thanks { margin:1rem 0 0 !important; text-align:center; font-size:.82rem; font-weight:700; }
+    @media (max-width:460px) { #placed-screen .status { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:.45rem .6rem; padding:.8rem; } }
+    @media (prefers-reduced-motion: reduce) { .receipt-feed::before, .receipt-feed::after { display:none; } }
+    /* Premium welcome entrance and desktop pointer feedback */
+    @keyframes welcome-copy-in { from { opacity:0; transform:translateY(18px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+    @keyframes welcome-cta-in { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+    .welcome-screen .hero-copy { animation:welcome-copy-in 760ms cubic-bezier(.2,.7,.2,1) both; }
+    .welcome-screen .hero-eyebrow { animation:welcome-copy-in 650ms cubic-bezier(.2,.7,.2,1) both; animation-delay:60ms; }
+    .welcome-screen .hero-copy h2 { animation:welcome-copy-in 720ms cubic-bezier(.2,.7,.2,1) both; animation-delay:100ms; }
+    .welcome-screen .hero-copy .tap-to-order { text-transform:uppercase !important; animation:welcome-cta-in 720ms cubic-bezier(.2,.7,.2,1) 180ms both !important; transition:transform .24s ease,background-color .24s ease,box-shadow .24s ease !important; }
+    .welcome-screen .hero-copy .tap-to-order:hover { transform:translateY(-3px) scale(1.015) !important; box-shadow:0 14px 36px rgba(11,11,11,.28) !important; }
+
+/* === Splash Screen (logo intro) === */
+.splash-screen { position:fixed; inset:0; z-index:100; display:grid; place-items:center; background:var(--ink); color:var(--paper); }
+.splash-screen.hidden { display:none; }
+.splash-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(40px) brightness(0.3); opacity:1; transform:scale(1.05); pointer-events:none; transition:opacity 400ms cubic-bezier(.2,.7,.2,1), transform 400ms cubic-bezier(.2,.7,.2,1); }
+.splash-logo { width:100vw; height:100vh; height:100dvh; object-fit:contain; transition:opacity 400ms cubic-bezier(.2,.7,.2,1), transform 400ms cubic-bezier(.2,.7,.2,1); }
+.splash-screen.is-leaving .splash-logo { opacity:0; transform:scale(1.15); }
+.splash-screen.is-leaving .splash-bg { opacity:0; transform:scale(1.2); }
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo, .splash-bg { transition:none !important; }
+  .splash-screen.is-leaving .splash-logo { opacity:0; transform:none; }
+  .splash-screen.is-leaving .splash-bg { opacity:0; transform:none; }
+}
+
+    .pointer-glow { position:fixed; top:0; left:0; z-index:100; width:11px; height:11px; border:1px solid rgba(255,179,38,.85); border-radius:50%; background:rgba(238,109,28,.18); box-shadow:0 0 18px rgba(255,179,38,.32); opacity:0; pointer-events:none; transform:translate3d(-24px,-24px,0); transition:width .2s ease,height .2s ease,opacity .2s ease,background-color .2s ease,box-shadow .2s ease; will-change:transform; }
+    html.has-pointer-glow .pointer-glow { opacity:.68; }
+    html.has-pointer-glow .pointer-glow.is-interactive { width:23px; height:23px; background:rgba(238,109,28,.1); box-shadow:0 0 22px rgba(255,179,38,.4); }
+    @media (hover:none),(pointer:coarse) { .pointer-glow { display:none !important; } }
+    @media (prefers-reduced-motion: reduce) {
+      .welcome-screen .hero-copy,.welcome-screen .hero-eyebrow,.welcome-screen .hero-copy h2,.welcome-screen .hero-copy .tap-to-order { animation:none !important; transition:none !important; opacity:1 !important; transform:none !important; }
+      .pointer-glow { display:none !important; }
+    }
+    @media (max-width:700px) {
+      #menu-screen:not(.is-entering):not(.is-leaving) { transform:none; }
+      .menu-order { position:fixed !important; top:auto !important; right:max(.5rem,env(safe-area-inset-right)) !important; bottom:max(.5rem,env(safe-area-inset-bottom)) !important; left:max(.5rem,env(safe-area-inset-left)) !important; z-index:55 !important; grid-column:1/-1; width:auto; height:25dvh !important; max-height:13rem !important; overflow:auto !important; overscroll-behavior:contain; background:var(--paper) !important; border:2px solid var(--glow) !important; isolation:isolate; animation:mobile-cart-enter .38s cubic-bezier(.2,.7,.2,1) both,mobile-cart-float 4.6s ease-in-out .38s infinite; }
+      .menu-order-list { max-height:7dvh !important; overflow:auto !important; }
+      .menu-catalog { padding-bottom:calc(32dvh + env(safe-area-inset-bottom) + 1rem) !important; }
+      @keyframes mobile-cart-enter { from { opacity:0; transform:translateY(18px) scale(.97); box-shadow:0 5px 16px rgba(11,11,11,.08); } to { opacity:1; transform:translateY(0) scale(1); box-shadow:0 12px 32px rgba(11,11,11,.16); } }
+      @keyframes mobile-cart-float { 0%,100% { transform:translateY(0); box-shadow:0 12px 32px rgba(11,11,11,.15); } 50% { transform:translateY(-4px); box-shadow:0 17px 38px rgba(11,11,11,.2); } }
+    }
+    @media (max-width: 430px) {
+  .menu-order {
+    padding: 0.5rem !important;
+    max-height: 12rem !important;
+    height: 22dvh !important;
+  }
+  .menu-order .toolbar {
+    padding: 0.4rem !important;
+    gap: 0.3rem !important;
+  }
+  .menu-order .toolbar h3 {
+    font-size: 0.8rem !important;
+  }
+  .menu-order .toolbar .primary {
+    min-height: 2.2rem !important;
+    padding: 0.35rem 0.6rem !important;
+    font-size: 0.6rem !important;
+  }
+  .menu-order-list {
+    max-height: 6dvh !important;
+    gap: 0.2rem !important;
+  }
+  .menu-order-line {
+    padding: 0.4rem 0 !important;
+    font-size: 0.6rem !important;
+  }
+  .menu-order-line .summary-row {
+    gap: 0.5rem !important;
+  }
+  .menu-order .summary {
+    gap: 0.2rem !important;
+    margin-top: 0.3rem !important;
+    padding-top: 0.3rem !important;
+    font-size: 0.55rem !important;
+  }
+  .menu-order .grand {
+    font-size: 0.7rem !important;
+  }
+  #menu-cart {
+    min-height: 2.2rem !important;
+    padding: 0.35rem 0.6rem !important;
+    font-size: 0.6rem !important;
+  }
+}
+@media (max-width:359px) {
+      .item-grid { grid-template-columns:minmax(0,1fr) !important; }
+      .item-footer { align-items:stretch; flex-direction:column; }
+    }
+    @media (prefers-reduced-motion: reduce) and (max-width:700px) { .menu-order { animation:none !important; } }
+/* --- Subtle 3D hover depth for the existing menu cards -------------------
+       Selector: .item - the exact class renderItems() puts on every food card.
+       Only transforms are touched (translate / rotate / scale), so card size,
+       grid placement, palette, click targets and Add to Cart are unchanged.
+       --card-lift / --tilt-x / --tilt-y are written by the rAF loop at the
+       bottom of this file.
+       .item also runs the item-enter animation, and a filled animation's
+       `transform` outranks :hover and inline styles, so the effect is applied
+       through the separate `translate` / `rotate` / `scale` properties. */
+    @media (hover:hover) and (pointer:fine) {
+      /* Perspective sits on the grid so each card's own rotation reads as 3D.
+         .item keeps overflow:hidden, so transform-style stays flat and is not
+         needed here; the image depth is a uniform scale, not a translateZ. */
+      .item-grid { perspective:1000px; }
+      .item.is-tilting,.item.is-settling {
+        translate:0 var(--card-lift,0px);
+        rotate:x var(--tilt-x,0deg) y var(--tilt-y,0deg);
+        will-change:transform;
+      }
+      /* While the pointer is on the card the values are re-written every frame,
+         so these carry the existing timings plus a short follow on tilt/rotate. */
+      .item.is-tilting {
+        transition:transform .28s cubic-bezier(.2,.7,.2,1),box-shadow .28s ease,border-color .28s ease,translate .18s cubic-bezier(.2,.7,.2,1),rotate .1s ease-out !important;
+      }
+      /* Returning: the same declarations stay in place so the card eases back
+         to rest, then the class and properties are dropped entirely. */
+      .item.is-settling {
+        transition:transform .28s cubic-bezier(.2,.7,.2,1),box-shadow .28s ease,border-color .28s ease,translate .42s cubic-bezier(.2,.7,.2,1),rotate .42s cubic-bezier(.2,.7,.2,1) !important;
+      }
+      /* the food image drifts forward a touch; uniform scale, never distorted */
+      .item.is-tilting .item-image img { scale:1.02; }
+    }
+    /* --- Hero logo video (large welcome/hero section only) -----------------
+       The video is the visual/background of the existing hero section: it is
+       absolutely layered over the section's static BYTE logo and beneath the
+       dark gradient and the hero copy, so the section height, position and text
+       stay exactly where they were. The still logo remains underneath as the
+       fallback whenever the video is paused, unavailable or switched off by
+       prefers-reduced-motion - no extra markup or JS is needed for that. */
+    .welcome-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
+    /* Reduced motion: the video is removed from the box entirely and the still
+       logo underneath is what remains. The JS keeps it paused to match. */
+    @media (prefers-reduced-motion:reduce) { .welcome-video { display:none; } }
+    @media (prefers-reduced-motion:reduce) {
+      .item.is-tilting,.item.is-settling { translate:none; rotate:none; will-change:auto; transition:none !important; }
+      .item.is-tilting .item-image img { scale:none; }
+    }
+  
+/* === Byte Bistro cinematic logo introduction === */
+.splash-screen { cursor:pointer; isolation:isolate; overflow:hidden; background:radial-gradient(ellipse at 50% 48%, rgba(238,109,28,.16) 0%, rgba(11,11,11,0) 42%),#080808 !important; }
+.splash-bg { opacity:.48 !important; filter:blur(46px) brightness(.22) saturate(.85) !important; transform:scale(1.14) !important; }
+.splash-screen::before { content:""; position:absolute; inset:0; z-index:1; pointer-events:none; background:radial-gradient(ellipse at center, transparent 22%, rgba(0,0,0,.28) 72%, rgba(0,0,0,.72) 100%); }
+.splash-logo { position:relative; z-index:2; display:block; width:min(78vw,760px) !important; height:min(62vh,620px) !important; max-width:90vw; max-height:68dvh; object-fit:contain !important; filter:drop-shadow(0 0 18px rgba(255,179,38,.18)) drop-shadow(0 0 46px rgba(238,109,28,.16)); animation:splash-logo-arrive 1.35s cubic-bezier(.2,.72,.18,1) both,splash-logo-breathe 5.5s ease-in-out 1.35s infinite !important; }
+.splash-screen::after { content:""; position:absolute; z-index:3; inset:-35% -60%; pointer-events:none; background:linear-gradient(108deg,transparent 43%,rgba(255,255,255,.035) 48%,rgba(255,239,207,.22) 50%,rgba(255,255,255,.035) 52%,transparent 57%); transform:translateX(-75%); animation:splash-light-sweep 3.8s cubic-bezier(.2,.7,.2,1) .65s 1 both; }
+.splash-caption { position:absolute; z-index:4; left:1rem; right:1rem; bottom:max(5vh,28px); display:grid; justify-items:center; gap:.8rem; text-align:center; }
+.splash-wordmark { margin:0; color:#F5F0E8; font:700 clamp(.78rem,1.8vw,1rem)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.32em; text-indent:.32em; opacity:0; animation:splash-caption-in .8s ease 1s forwards; }
+.splash-continue { min-width:190px; min-height:44px; padding:.7rem 1.4rem; color:#F5F0E8; background:rgba(245,240,232,.08); border:1px solid rgba(245,240,232,.42); border-radius:999px; font-size:.76rem; letter-spacing:.16em; opacity:0; backdrop-filter:blur(12px); animation:splash-caption-in .8s ease 1.45s forwards; }
+.splash-continue:hover,.splash-continue:focus-visible { color:#fff; background:rgba(238,109,28,.24); border-color:rgba(255,179,38,.8); }
+.splash-hint { margin:0; color:rgba(245,240,232,.58); font:500 .65rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.13em; opacity:0; animation:splash-caption-in .8s ease 1.8s forwards; }
+@keyframes splash-logo-arrive { from { opacity:0; transform:scale(.9); filter:blur(12px) drop-shadow(0 0 0 transparent); } to { opacity:1; transform:scale(1); } }
+@keyframes splash-logo-breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.018); } }
+@keyframes splash-light-sweep { 0% { transform:translateX(-75%); opacity:0; } 12% { opacity:1; } 72% { opacity:.8; } 100% { transform:translateX(75%); opacity:0; } }
+@keyframes splash-caption-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+.splash-screen.is-leaving .splash-caption { opacity:0; transition:opacity 220ms ease; }
+@media (max-width:700px) { .splash-logo { width:88vw !important; height:54vh !important; } .splash-caption { bottom:max(6vh,24px); } }
+@media (prefers-reduced-motion:reduce) { .splash-logo,.splash-wordmark,.splash-continue,.splash-hint,.splash-screen::after { animation:none !important; opacity:1 !important; transform:none !important; } .splash-bg,.splash-logo { transition:none !important; } }
+
+/* === Optional video background for the menu === */
+#menu-screen { position:relative; isolation:isolate; }
+.menu-background-video { display:none; position:fixed; inset:0; z-index:0; width:100vw; height:100vh; height:100dvh; object-fit:cover; pointer-events:none; background:#080808; }
+#menu-screen.is-video-mode { background:transparent !important; }
+#menu-screen.is-video-mode .menu-background-video { display:block; }
+#menu-screen.is-video-mode::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none; background:rgba(8,8,8,.48); }
+#menu-screen .menu-layout { position:relative; z-index:1; }
+.menu-video-toggle { position:fixed; left:max(1rem,env(safe-area-inset-left)); bottom:max(1rem,env(safe-area-inset-bottom)); z-index:80; display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-width:48px; min-height:48px; padding:.75rem 1rem; border:1px solid rgba(17,17,17,.16); border-radius:999px; color:#171717; background:rgba(255,255,255,.94); box-shadow:0 5px 22px rgba(0,0,0,.16); font:700 .78rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.04em; cursor:pointer; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+.menu-video-toggle:hover,.menu-video-toggle:focus-visible { transform:translateY(-2px); outline:2px solid var(--glow); outline-offset:3px; }
+.menu-video-toggle .menu-video-icon { width:18px; height:18px; flex:0 0 18px; }
+#menu-screen.is-video-mode .menu-video-toggle { color:#fff; background:rgba(20,20,20,.78); border-color:rgba(255,255,255,.42); }
+@media (prefers-reduced-motion:reduce) { .menu-video-toggle { transition:none !important; } }
+/* Ensure the video sits beneath a light readability overlay and above the page background. */
+#menu-screen.is-video-mode .menu-background-video { z-index:0; }
+#menu-screen.is-video-mode::before { z-index:1; background:rgba(8,8,8,.24); }
+#menu-screen .menu-layout { z-index:2; }
+
+/* Full-height video canvas: prevent white page/footer strips while menu video mode is active. */
+body.menu-video-active { background:#080808 !important; }
+body.menu-video-active main { background:#080808 !important; }
+body.menu-video-active footer { color:rgba(255,255,255,.72) !important; background:transparent !important; border-top-color:rgba(255,255,255,.16) !important; }
+#menu-screen.is-video-mode { position:relative !important; min-height:100vh; min-height:100dvh; overflow:clip; background:transparent !important; }
+#menu-screen.is-video-mode .menu-background-video { position:absolute !important; inset:0 auto auto 0 !important; width:100% !important; height:100% !important; min-height:100% !important; object-fit:cover !important; z-index:0 !important; }
+#menu-screen.is-video-mode::before { position:absolute !important; inset:0 !important; z-index:1 !important; background:rgba(8,8,8,.24) !important; }
+#menu-screen.is-video-mode .menu-layout { position:relative; z-index:2; }
+
+/* Menu video mode: fixed zoomed-out canvas, readable contrast, top-left control. */
+#menu-screen.is-video-mode { position:relative !important; isolation:isolate; background:transparent !important; }
+#menu-screen.is-video-mode .menu-background-video {
+  position:fixed !important; inset:0 !important; width:100vw !important; height:100vh !important; height:100dvh !important;
+  min-height:0 !important; object-fit:contain !important; object-position:center center !important;
+  background:#050505 !important; z-index:-1 !important; pointer-events:none !important;
+}
+#menu-screen.is-video-mode::before { position:fixed !important; inset:0 !important; z-index:0 !important; background:rgba(0,0,0,.46) !important; pointer-events:none !important; }
+#menu-screen.is-video-mode .menu-layout { position:relative !important; z-index:2 !important; }
+#menu-screen.is-video-mode .menu-video-toggle {
+  position:fixed !important; top:max(.85rem,env(safe-area-inset-top)) !important; left:max(.85rem,env(safe-area-inset-left)) !important;
+  right:auto !important; bottom:auto !important; z-index:100 !important;
+}
+#menu-screen.is-video-mode .menu-hero h2,
+#menu-screen.is-video-mode .menu-hero p,
+#menu-screen.is-video-mode .menu-catalog,
+#menu-screen.is-video-mode .menu-catalog h2,
+#menu-screen.is-video-mode .menu-catalog h3,
+#menu-screen.is-video-mode .menu-catalog p,
+#menu-screen.is-video-mode .menu-catalog .eyebrow,
+#menu-screen.is-video-mode .menu-catalog .muted { color:#fff !important; text-shadow:0 1px 3px rgba(0,0,0,.75); }
+#menu-screen.is-video-mode .category-rail,
+#menu-screen.is-video-mode .menu-order,
+#menu-screen.is-video-mode .item,
+#menu-screen.is-video-mode .menu-hero {
+  color:#fff !important; background:rgba(15,15,15,.84) !important;
+  border:1px solid rgba(255,255,255,.24) !important;
+  box-shadow:0 8px 28px rgba(0,0,0,.22) !important;
+  backdrop-filter:blur(12px) !important; -webkit-backdrop-filter:blur(12px) !important;
+}
+#menu-screen.is-video-mode .category-rail h3,
+#menu-screen.is-video-mode .menu-order h3,
+#menu-screen.is-video-mode .menu-order p,
+#menu-screen.is-video-mode .menu-order span,
+#menu-screen.is-video-mode .menu-order strong,
+#menu-screen.is-video-mode .item h3,
+#menu-screen.is-video-mode .item p,
+#menu-screen.is-video-mode .item .price,
+#menu-screen.is-video-mode .item .muted { color:#fff !important; }
+#menu-screen.is-video-mode .category-list button { color:#fff !important; background:rgba(255,255,255,.08) !important; border-color:rgba(255,255,255,.18) !important; }
+#menu-screen.is-video-mode .category-list button.active { color:#111 !important; background:#fff !important; border-color:#fff !important; text-shadow:none !important; }
+#menu-screen.is-video-mode .secondary { color:#fff !important; background:rgba(255,255,255,.12) !important; border-color:rgba(255,255,255,.38) !important; }
+#menu-screen.is-video-mode .primary,
+#menu-screen.is-video-mode .menu-order button.primary { color:#fff !important; background:#9a4b19 !important; border-color:#d88a50 !important; }
+#menu-screen.is-video-mode .menu-video-toggle { color:#fff !important; background:rgba(15,15,15,.9) !important; border-color:rgba(255,255,255,.55) !important; }
+#menu-screen.is-video-mode .menu-video-toggle:focus-visible { outline-color:#fff !important; }
+
+/* Body-level video layer stays fixed while the menu itself scrolls. */
+body.menu-video-active { position:relative !important; background:#050505 !important; }
+body.menu-video-active main { position:relative !important; z-index:1 !important; background:transparent !important; }
+body.menu-video-active .menu-background-video { display:block !important; position:fixed !important; inset:0 !important; width:100vw !important; height:100vh !important; height:100dvh !important; object-fit:contain !important; object-position:center !important; z-index:0 !important; filter:brightness(.52) saturate(.88); pointer-events:none !important; }
+body.menu-video-active #menu-video-toggle { display:inline-flex !important; position:fixed !important; top:max(.85rem,env(safe-area-inset-top)) !important; left:max(.85rem,env(safe-area-inset-left)) !important; right:auto !important; bottom:auto !important; z-index:10000 !important; }
+</style>
+</head>
+<body class="pre-menu">
+  <header><div><p class="eyebrow">Self-order kiosk</p><h1>The Byte Bistro</h1></div><p>Tap, customize, enjoy.</p></header>
+  <main>
+    <section class="splash-screen" id="splash-screen" aria-label="Byte Bistro introduction"><img class="splash-bg" src="/Byte%20Bistro%20Neon%20Glitch%20Loop.gif" alt="" aria-hidden="true" /><img class="splash-logo" src="/Byte%20Bistro%20Neon%20Glitch%20Loop.gif" alt="Byte Bistro logo animation" /><div class="splash-caption"><p class="splash-wordmark">BYTE BISTRO</p><button class="splash-continue" id="splash-continue" type="button">TAP TO CONTINUE</button><p class="splash-hint">OR TAP ANYWHERE ON THE SCREEN</p></div></section>
+    <section class="screen welcome-screen" id="start-screen" hidden><img class="welcome-logo" src="/Copy%20of%20BS%20-%20ECE.jpg" alt="Signature dishes at The Byte Bistro" /><div class="hero-copy"><p class="eyebrow hero-eyebrow">The Byte Bistro</p><h2>Crave it. Tap it. Enjoy it.</h2><p>Big flavors, easy ordering, ready in minutes.</p><p><span class="hero-promo">Today's best sellers now serving</span></p><button class="choice tap-to-order" id="tap-to-order">Order Now</button></div></section>
+    <section class="screen order-type-screen" id="order-type-screen" hidden><video class="order-type-video" muted autoplay playsinline loop preload="auto" aria-hidden="true" tabindex="-1"><source src="/logo_video.mp4" type="video/mp4" /></video><div class="order-type-inner"><div class="order-type-copy"><p class="eyebrow order-type-eyebrow">The Byte Bistro</p><h2>Welcome! Dine-in or Take-out?</h2><p>Tap one big button to begin.</p></div><div class="order-type-grid"><button class="choice" data-order-type="DINE-IN">DINE IN</button><button class="choice" data-order-type="TAKE-OUT">TAKE OUT</button></div><p class="notice" id="start-notice" hidden></p></div></section>
+    <section class="screen" id="menu-screen" hidden><video class="menu-background-video" id="menu-background-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"><source src="/logo_video.mp4" type="video/mp4" /></video><button class="menu-video-toggle" id="menu-video-toggle" type="button" aria-pressed="false" aria-label="Turn on video background"><svg class="menu-video-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"></rect><path d="m16 10 5-3v10l-5-3z"></path></svg><span id="menu-video-label">Video background</span></button><div class="menu-layout"><div class="promo-banner"><div><span class="promo-tag">Best sellers</span><h2>Hot, crispy favorites</h2><p>Tap a category, then add your cravings.</p></div><button class="promo-cta" id="promo-order" type="button">See best sellers</button></div><aside class="category-rail"><p class="eyebrow">Browse menu</p><h3>Categories</h3><nav class="category-list" id="categories" aria-label="Menu categories"></nav></aside><div class="menu-hero"><p class="eyebrow">Order type: <span id="order-type"></span></p><h2>Fresh picks, ready when you are.</h2><p>Choose a category, then tap Add.</p></div><div class="menu-catalog"><div class="toolbar"><div><h2 id="category-heading">Choose your items</h2></div></div><div class="item-grid" id="items"></div></div><aside class="menu-order"><div class="toolbar"><div><p class="eyebrow">Current order</p><h3>Cart <span id="menu-cart-count">(0)</span></h3></div><button class="primary" id="menu-cart">Review</button></div><div class="menu-order-list" id="menu-order-lines"></div><div class="summary"><div class="summary-row"><span>Subtotal</span><strong id="menu-subtotal"></strong></div><div class="summary-row"><span>Tax / VAT</span><strong>Not configured</strong></div><div class="summary-row grand"><span>Total</span><strong id="menu-total"></strong></div></div></aside></div></section>
+    <section class="screen glass" id="item-screen" hidden><div class="toolbar"><h2 id="selected-name">Item</h2><button class="secondary" id="back-menu">Back to menu</button></div><p id="selected-description" class="muted"></p><div class="summary-row"><span>Unit price</span><strong id="selected-price"></strong></div><div class="quantity" style="margin-top:1rem"><button id="item-minus">-</button><strong id="item-quantity">1</strong><button id="item-plus">+</button></div><div class="actions"><button class="primary" id="add-item">Add to order</button></div></section>
+    <section class="screen glass" id="order-screen" hidden><div class="toolbar"><div><p class="eyebrow">Current order</p><h2>Cart</h2></div><button class="secondary" id="add-more">Add more items</button></div><div class="order-list" id="order-lines"></div><div class="summary"><div class="summary-row"><span>Subtotal</span><strong id="subtotal"></strong></div><div class="summary-row"><span>Discount</span><strong>None</strong></div><div class="summary-row"><span>Tax / VAT</span><strong>Not configured</strong></div><div class="summary-row grand"><span>Total</span><strong id="total"></strong></div></div><div class="actions"><button class="secondary" id="clear-order">Clear order</button><button class="primary" id="review-order">Review order</button></div><p class="notice" id="order-notice" hidden></p></section>
+    <section class="screen glass" id="review-screen" hidden><p class="eyebrow">Review before payment</p><h2>Review order</h2><div id="review-lines"></div><div class="summary" id="review-summary"></div><div class="actions"><button class="secondary" id="edit-order">Edit order</button><button class="secondary" id="review-add">Add more items</button><button class="primary" id="to-payment">Proceed to payment</button></div></section>
+    <section class="screen glass" id="payment-screen" hidden><p class="eyebrow">Payment</p><h2>Select payment method</h2><p class="muted">Cash is currently the only enabled payment method. The cashier confirms the cash payment in POS, which posts the sale and stock update to ERPNext.</p><div class="payment-grid"><button class="payment-choice" data-payment="CASH">Cash</button><button class="payment-choice" data-payment="CARD" disabled aria-disabled="true">Card (unavailable)</button><button class="payment-choice" data-payment="E-WALLET" disabled aria-disabled="true">E-wallet (unavailable)</button><button class="payment-choice" data-payment="ONLINE BANKING" disabled aria-disabled="true">Online banking (unavailable)</button><button class="payment-choice" data-payment="QR PH" disabled aria-disabled="true">QR Ph (unavailable)</button><button class="payment-choice" data-payment="CASH" >Cash counter</button></div><p class="notice" id="payment-notice" hidden></p><div class="actions"><button class="secondary" id="payment-back">Back to review</button><button class="primary" id="pay-now">Continue</button></div></section>
+    <section class="screen glass" id="placed-screen" hidden><p class="eyebrow">Customer order view</p><h2 id="placed-heading">Order placed</h2><div class="status"><p>Order / queue number</p><strong id="placed-number"></strong><p>Current status</p><strong id="placed-status"></strong><p>Preparing</p><strong id="placed-preparing">Waiting</strong><p>Ready</p><strong id="placed-ready">Waiting</strong><p id="waiting-message">Please wait while we prepare your order.</p></div><div class="receipt-feed" id="receipt-feed"><div class="receipt" id="receipt"></div></div><div class="actions"><button class="secondary" id="new-order">Start new order</button></div></section>
+  </main><footer>The Byte Bistro · Tap, customize, enjoy.</footer>
+  <div class="image-viewer" role="dialog" aria-modal="true" aria-label="Food image viewer" aria-hidden="true"><img alt="" decoding="async" /></div>
+  <script>
+    const money = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const IMAGE_VIEWER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const state = { menu: [], category: '', orderType: '', cart: new Map(), selected: null, quantity: 1, payment: '', order: null, poll: null };
+    const $ = (id) => document.getElementById(id); const peso = (value) => `₱${money.format(Number(value || 0))}`;
+    const menuCartBtn = $('menu-cart'); if (menuCartBtn) menuCartBtn.textContent = 'Checkout';
+    let screenTransitionTimer = null;
+    let pendingScreen = null;
+    let transitionPhase = null;
+    const screenExitMs = 200;
+    const screenEnterMs = 300;
+
+    // --- Splash Screen (logo intro) -------------------------------------------
+    // Shows a full-screen logo animation once per page load, then transitions to
+    // the welcome screen with a smooth zoom-out/fade. Respects prefers-reduced-motion.
+    const SPLASH_DURATION_MS = 3600; // total time before transition
+    const SPLASH_TRANSITION_MS = 400; // zoom-out/fade duration
+    const splashScreen = $('splash-screen');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let splashCompleted = false;
+
+    function startSplash() {
+      // The logo stays on screen until the customer chooses to continue.
+      // Reduced-motion users still get the same tap-to-enter flow, without animation.
+      if (!splashScreen || splashCompleted) return;
+    }
+
+    function finishSplash() {
+      if (splashCompleted) return;
+      splashCompleted = true;
+
+      if (splashScreen) {
+        // Trigger CSS transition: zoom out + fade
+        splashScreen.classList.add('is-leaving');
+        // After transition, hide splash and show welcome screen
+        window.setTimeout(() => {
+          splashScreen.classList.add('hidden');
+          splashScreen.style.display = 'none';
+          const startScreen = $('start-screen');
+          if (startScreen) {
+            startScreen.hidden = false;
+            startScreen.style.display = '';
+          }
+          document.body.classList.add('pre-menu');
+          try { show('start-screen'); } catch (_) { /* show() not ready; basic transition done */ }
+        }, SPLASH_TRANSITION_MS);
+      }
+    }
+
+    // Continue by tapping the button or anywhere on the logo introduction.
+    if (splashScreen) splashScreen.addEventListener('click', finishSplash);
+
+    // Start splash immediately
+    startSplash();
+
+    // --- Thermal receipt printing (animation + sound only) --------------------
+    // The receipt markup and data are untouched. The paper is revealed with a
+    // clip-path sweep that opens downwards, so the receipt content never moves by
+    // itself - only the visible window grows, like a thermal printer feeding paper.
+    // The buzz is synthesised locally with the Web Audio API (no external audio
+    // file) and is stopped on the exact frame the sweep completes.
+    const RECEIPT_PRINT_MS = 2400;
+    let receiptPrintFrame = null;
+    let receiptPrintSound = null;
+
+    function stopReceiptPrinterSound() {
+      if (!receiptPrintSound) return;
+      const sound = receiptPrintSound;
+      receiptPrintSound = null;
+      try { sound.stop(); } catch (error) { /* already stopped */ }
+    }
+
+    function startReceiptPrinterSound(durationMs) {
+      stopReceiptPrinterSound();
+      try {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return;
+        const context = new AudioCtor();
+        if (context.state === 'suspended' && context.resume) context.resume().catch(() => { });
+        const rate = context.sampleRate;
+        const frames = Math.max(1, Math.floor(rate * 0.055));
+        const buffer = context.createBuffer(1, frames, rate);
+        const data = buffer.getChannelData(0);
+        for (let index = 0; index < frames; index += 1) {
+          data[index] = (Math.random() * 2 - 1) * Math.pow(1 - index / frames, 2.2);
+        }
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;                                  // repeats for the whole feed
+        const band = context.createBiquadFilter();            // narrow band = stepper whirr
+        band.type = 'bandpass';
+        band.frequency.value = 1750;
+        band.Q.value = 0.9;
+        const gain = context.createGain();
+        const seconds = durationMs / 1000;
+        const start = context.currentTime;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.05, start + 0.03);
+        gain.gain.setValueAtTime(0.05, start + Math.max(0.04, seconds - 0.1));
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
+        source.connect(band).connect(gain).connect(context.destination);
+        source.start(start);
+        source.stop(start + seconds + 0.02);
+        const closeTimer = window.setTimeout(() => { try { context.close(); } catch (error) { /* already closed */ } }, durationMs + 300);
+        receiptPrintSound = { stop() { window.clearTimeout(closeTimer); try { source.stop(); } catch (error) { /* already stopped */ } try { context.close(); } catch (error) { /* already closed */ } } };
+      } catch (error) { /* the sound is decorative and must never break the receipt */ }
+    }
+
+    function finishReceiptPrint(feed, receipt) {
+      receiptPrintFrame = null;
+      receipt.style.clipPath = '';
+      receipt.classList.remove('is-printing');
+      feed.classList.remove('is-printing');
+      feed.style.removeProperty('--feed-edge');
+      stopReceiptPrinterSound();
+    }
+
+    // Called from show('placed-screen') once the screen is actually visible, so the
+    // paper is always measured while it is laid out, and on every new receipt.
+    function startReceiptPrint() {
+      const feed = $('receipt-feed');
+      const receipt = $('receipt');
+      if (!feed || !receipt) return;
+      if (receiptPrintFrame !== null) cancelAnimationFrame(receiptPrintFrame);
+      stopReceiptPrinterSound();
+      const paperHeight = feed.scrollHeight;
+      if (!paperHeight || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        finishReceiptPrint(feed, receipt);
+        return;
+      }
+      feed.style.setProperty('--feed-edge', '0%');
+      feed.classList.add('is-printing');
+      receipt.style.clipPath = 'inset(0 0 100% 0)';          // start hidden/clipped at the top
+      receipt.classList.add('is-printing');
+      startReceiptPrinterSound(RECEIPT_PRINT_MS);
+      const startedAt = performance.now();
+      const feedPaper = (now) => {
+        const progress = Math.min(1, (now - startedAt) / RECEIPT_PRINT_MS);
+        // Mostly linear so it reads as steady feed, with soft spin-up and spin-down.
+        const eased = 0.15 * progress + 0.85 * (progress * progress * (3 - 2 * progress));
+        receipt.style.clipPath = `inset(0 0 ${((1 - eased) * 100).toFixed(2)}% 0)`;
+        feed.style.setProperty('--feed-edge', `${(eased * 100).toFixed(2)}%`);
+        if (progress < 1) { receiptPrintFrame = requestAnimationFrame(feedPaper); return; }
+        finishReceiptPrint(feed, receipt);                    // sound ends exactly here
+      };
+      receiptPrintFrame = requestAnimationFrame(feedPaper);
+    }
+    const show = (id) => {
+      const next = $(id);
+      const screens = [...document.querySelectorAll('.screen')];
+      if (!next) return;
+
+      // If a transition is in progress, cancel it cleanly
+      if (screenTransitionTimer) {
+        clearTimeout(screenTransitionTimer);
+        screens.forEach((screen) => screen.classList.remove('is-leaving', 'is-entering'));
+        screenTransitionTimer = null;
+        pendingScreen = null;
+        transitionPhase = null;
+      }
+
+      const current = screens.find((screen) => !screen.hidden);
+      if (current === next) return;
+
+      // Instant switch for reduced motion or no current screen
+      if (!current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.body.classList.toggle('pre-menu', ['start-screen', 'order-type-screen'].includes(id));
+        screens.forEach((screen) => { screen.hidden = screen !== next; });
+        if (id === 'placed-screen') startReceiptPrint();
+        return;
+      }
+
+      // Start exit transition
+      current.classList.add('is-leaving');
+      pendingScreen = next;
+      transitionPhase = 'exit';
+
+      screenTransitionTimer = window.setTimeout(() => {
+        current.hidden = true;
+        current.classList.remove('is-leaving');
+
+        // Prepare and show next screen
+        document.body.classList.toggle('pre-menu', ['start-screen', 'order-type-screen'].includes(id));
+        next.hidden = false;
+        if (id === 'placed-screen') startReceiptPrint();
+
+        // Start enter transition
+        next.classList.add('is-entering');
+        // Force reflow to ensure transition starts
+        void next.offsetWidth;
+        requestAnimationFrame(() => next.classList.remove('is-entering'));
+
+        transitionPhase = 'enter';
+        screenTransitionTimer = window.setTimeout(() => {
+          next.classList.remove('is-entering');
+          screenTransitionTimer = null;
+          pendingScreen = null;
+          transitionPhase = null;
+        }, screenEnterMs);
+      }, screenExitMs);
+    };
+    const orderTypeVideo = document.querySelector('.order-type-video');
+    $('tap-to-order').onclick = () => {
+      show('order-type-screen');
+      // Start the muted background directly from the customer's tap.
+      // This is more reliable on Android Chrome than relying on autoplay alone.
+      if (orderTypeVideo) {
+        const playback = orderTypeVideo.play();
+        if (playback && typeof playback.catch === 'function') playback.catch((error) => console.warn('Order-type background video playback was blocked:', error));
+      }
+    };
+    const notice = (id, message, error = true) => { const element = $(id); if (!element) return; element.textContent = message; element.className = `notice${error ? '' : ' ok'}`; element.hidden = false; };
+    async function request(path, options = {}) { const response = await fetch(path, { headers: { 'Content-Type': 'application/json', ...options.headers }, ...options }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error?.message || `Backend returned ${response.status}`); return body; }
+    function total() { return [...state.cart.values()].reduce((sum, item) => sum + item.price * item.quantity, 0); }
+    function categoryLabel(category) { if (category === 'Mains' || category === 'Combo') return 'Main'; if (category === 'Starters / Sides') return 'Sides'; return category; }
+    function menuCategories() { const requested = ['Main', 'Pizza', 'Pasta', 'Sides', 'Desserts', 'Drinks']; const apiCategories = [...new Set(state.menu.map((item) => categoryLabel(item.category)))]; return [...requested, ...apiCategories.filter((category) => !requested.includes(category))]; }
+    const menuPhotoFiles = ['Algorithm Ramen.jpg', 'Binary BBQ.jpg', 'Blue Screen Blue Lagoon.jpg', 'Bug Fix Brownie.jpg', 'Byte-Sized Burger.jpg', 'Cache Cooler.jpg', 'Compile Fries.jpg', 'Cookie(s).jpg', 'CPU Club Sandwich.jpg', 'Ctrl+Alt-Delicious.jpg', 'Ctrl+C, Ctrl+V Cocktail.jpg', 'Debugging Steak.jpg', 'Firewall Fried Chicken.jpg', 'Hard Drive Hummus & Chips.jpg', 'Motherboard Meatloaf.jpg', 'Pixel Pepperoni.jpg', 'Processor Poppers.jpg', 'Recursive Cake.jpg', 'Server Down Soup.jpg', 'The Full Stack.jpg', 'The Overclocked Burger.jpg'];
+    function photoStem(value) { return String(value || '').toLowerCase().replace(/\.(jpe?g|png|webp|avif)$/i, '').replace(/[^a-z0-9]+/g, ''); }
+    const menuPhotoByStem = new Map(menuPhotoFiles.map((file) => [photoStem(file), file]));
+    function menuPhotoFor(item) { const file = menuPhotoByStem.get(photoStem(item?.name)); return file ? '/' + encodeURIComponent(file) : ''; }
+    function stockQuantity(item) { const raw = item?.current_stock; if (raw === null || raw === undefined || raw === '') return null; const value = Number(raw); return Number.isFinite(value) ? value : null; }
+    function isOutOfStock(item) { if (item && item.available === false) return true; const stock = stockQuantity(item); return stock !== null && stock <= 0; }
+    function applyOutOfStockCard(article, item, image, addButton) {
+      const out = isOutOfStock(item);
+      article.classList.toggle('is-out', out);
+      let badge = image.querySelector('.oos-badge');
+      if (out && !badge) { badge = document.createElement('span'); badge.className = 'oos-badge'; badge.textContent = 'OUT OF STOCK'; image.append(badge); }
+      if (!out && badge) badge.remove();
+      image.disabled = out;
+      image.setAttribute('aria-disabled', String(out));
+      const limit = availableQuantity(item);
+      const atLimit = limit !== null && cartQuantity(item.id) >= limit;
+      addButton.disabled = out || atLimit;
+      addButton.textContent = out ? 'Out of Stock' : (atLimit ? `Max ${limit}` : 'Add');
+      return out;
+    }
+    async function refreshMenuStock(focusedItem = null) {
+      try {
+        const fresh = await request('/api/menu');
+        const incoming = Array.isArray(fresh.items) ? fresh.items : [];
+        const byId = new Map(incoming.map((item) => [item.id, item]));
+        let changed = false;
+        state.menu = state.menu.map((item) => {
+          const next = byId.get(item.id);
+          if (!next) return item;
+          if (next.available === item.available && next.current_stock === item.current_stock) return item;
+          changed = true;
+          return { ...item, available: next.available, current_stock: next.current_stock };
+        });
+        if (focusedItem) {
+          const next = byId.get(focusedItem.id);
+          if (next && (next.available !== focusedItem.available || next.current_stock !== focusedItem.current_stock)) {
+            Object.assign(focusedItem, { available: next.available, current_stock: next.current_stock });
+            changed = true;
+          }
+        }
+        if (changed) renderItems();
+      } catch { /* keep last known menu when the refresh fails; backend remains authoritative */ }
+      const target = focusedItem ? (state.menu.find((item) => item.id === focusedItem.id) || focusedItem) : null;
+      return target;
+    }
+    function selectItem(item) { if (isOutOfStock(item)) return; state.selected = item; state.quantity = 1; $('selected-name').textContent = item.name; $('selected-description').textContent = item.description || 'Made fresh to order'; $('selected-price').textContent = peso(item.price); $('item-quantity').textContent = '1'; show('item-screen'); }
+    function cartQuantity(id) { return state.cart.get(id)?.quantity || 0; }
+    function availableQuantity(item) { if (item?.available === false) return 0; const stock = stockQuantity(item); return stock === null ? null : Math.max(0, stock); }
+    function stockVerified(item) {
+  if (!item || !item.id) return false;
+  if (!state.menu.some((candidate) => candidate.id === item.id)) return false;
+  // If stock quantity is unknown (null), treat as verified (allow ordering)
+  // Only block if item is explicitly unavailable or out of stock
+  const avail = availableQuantity(item);
+  return avail === null || avail > 0;
+}
+    function clampCartToStock() {
+      // Keeps a restored/older cart consistent when ERPNext stock drops.
+      let changed = false;
+      state.cart.forEach((line, id) => {
+        const current = state.menu.find((item) => item.id === id);
+        const limit = current ? availableQuantity(current) : null;
+        if (limit === null) return;
+        if (limit <= 0) { state.cart.delete(id); changed = true; return; }
+        if (line.quantity > limit) { state.cart.set(id, { ...line, quantity: limit }); changed = true; }
+      });
+      return changed;
+    }
+    const cartBusyById = new Map();
+    async function guardedAddToCart(item, quantity = 1, addButton = null) {
+      const busyKey = item?.id || item?.name || '__item__';
+      // Already at the visible limit: never start another stock refresh.
+      const visibleLimit = availableQuantity(state.menu.find((candidate) => candidate.id === item?.id) || item);
+      if (visibleLimit !== null && cartQuantity(item?.id) >= visibleLimit) {
+        renderItems();
+        renderCart();
+        notice('menu-notice', visibleLimit <= 0 ? `${item?.name || 'This item'} is out of stock.` : `Only ${visibleLimit} ${item?.name} available.`);
+        return false;
+      }
+      if (cartBusyById.get(busyKey)) return false;
+      cartBusyById.set(busyKey, true);
+      const button = addButton && document.contains(addButton) ? addButton : null;
+      const originalLabel = button ? button.textContent : null;
+      if (button) { button.disabled = true; button.textContent = 'Adding…'; }
+      try {
+      const latest = await refreshMenuStock(item);
+      const current = latest || item;
+      Object.assign(item, { available: current.available, current_stock: current.current_stock });
+      if (clampCartToStock()) renderCart();
+      if (!stockVerified(current)) {
+        renderItems();
+        renderCart();
+        notice('menu-notice', `Stock for ${current.name || 'this item'} could not be verified. Please try again.`);
+        return false;
+      }
+      const limit = availableQuantity(current);
+      if (limit !== null && limit <= 0) {
+        renderItems();
+        notice('menu-notice', `${current.name || 'This item'} is out of stock.`);
+        return false;
+      }
+      const already = cartQuantity(current.id);
+      const wanted = Math.max(1, Math.floor(Number(quantity) || 1));
+      if (limit !== null && already + wanted > limit) {
+        renderItems();
+        renderCart();
+        notice('menu-notice', `Only ${limit} ${current.name} available.`);
+        return false;
+      }
+      const existing = state.cart.get(current.id); state.cart.set(current.id, { ...current, quantity: already + wanted }); renderCart(); renderItems(); cartFeedback(current); return true;
+      } finally {
+        cartBusyById.set(busyKey, false);
+        // Re-render from authoritative cart/menu state so a maxed-out button
+        // can never be left showing the transient loading label.
+        renderItems();
+        renderCart();
+        if (button && document.contains(button) && button.textContent === 'Adding…') button.textContent = originalLabel || 'Add';
+      }
+    }
+    function addToCart(item, quantity = 1, addButton = null) { if (isOutOfStock(item)) return false; const visibleLimit = availableQuantity(state.menu.find((candidate) => candidate.id === item?.id) || item); if (visibleLimit !== null && cartQuantity(item?.id) >= visibleLimit) { renderItems(); renderCart(); notice('menu-notice', visibleLimit <= 0 ? `${item?.name || 'This item'} is out of stock.` : `Only ${visibleLimit} ${item?.name} available.`); return false; } guardedAddToCart(item, quantity, addButton); return true; }
+    let toastTimer = null;
+    function cartFeedback(item) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const cartPanel = document.querySelector('.menu-order');
+      if (cartPanel) { cartPanel.classList.remove('bump'); void cartPanel.offsetWidth; cartPanel.classList.add('bump'); }
+      const cartButton = $('menu-cart');
+      if (cartButton) { const original = 'Checkout'; cartButton.classList.add('added'); cartButton.textContent = 'Added ✓'; window.setTimeout(() => { cartButton.classList.remove('added'); cartButton.textContent = original; }, 900); }
+      let toast = document.querySelector('.cart-toast');
+      if (!toast) { toast = document.createElement('div'); toast.className = 'cart-toast'; toast.setAttribute('role', 'status'); document.body.append(toast); }
+      toast.textContent = `${item.name} added to cart`;
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toast.classList.remove('show'), 1600);
+    }
+    const cartRemovalMs = 180;
+    $('order-lines').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      const line = button.closest('.line');
+      const index = [...$('order-lines').children].indexOf(line);
+      const item = [...state.cart.values()][index];
+      const removesItem = button.dataset.action === 'remove' || (button.dataset.action === 'minus' && item?.quantity === 1);
+      if (!item || !removesItem) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        state.cart.delete(item.id);
+        renderCart();
+        return;
+      }
+      line.classList.add('cart-line-out');
+      line.querySelectorAll('button').forEach((control) => { control.disabled = true; });
+      window.setTimeout(() => { state.cart.delete(item.id); renderCart(); }, cartRemovalMs);
+    }, true);
+    $('clear-order').addEventListener('click', (event) => {
+      if (!state.cart.size || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      $('clear-order').disabled = true;
+      $('order-lines').querySelectorAll('.line').forEach((line) => line.classList.add('cart-line-out'));
+      window.setTimeout(() => { state.cart.clear(); $('clear-order').disabled = false; renderCart(); }, cartRemovalMs);
+    }, true);
+    function renderCategories() { state.category = categoryLabel(state.category); const categories = menuCategories(); $('categories').replaceChildren(...categories.map((category) => { const button = document.createElement('button'); button.className = `secondary${category === state.category ? ' active' : ''}`; button.textContent = category; button.setAttribute('aria-pressed', String(category === state.category)); button.onclick = () => { if (state.category === category) return; state.category = category; const grid = $('items'); if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { renderCategories(); renderItems(); return; } grid.classList.add('switching'); window.setTimeout(() => { renderCategories(); renderItems(); grid.classList.remove('switching'); }, 140); }; return button; })); }
+    function renderItems() { const items = state.menu.filter((item) => categoryLabel(item.category) === state.category); $('category-heading').textContent = state.category || 'Menu'; if (!items.length) { const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = 'No items are available in this category.'; $('items').replaceChildren(empty); return; } $('items').replaceChildren(...items.map((item) => { const article = document.createElement('article'); article.className = 'item'; const image = document.createElement('button'); image.type = 'button'; image.className = 'item-image'; image.setAttribute('aria-label', `View details for ${item.name}`); if (item.image || menuPhotoFor(item)) { const photo = document.createElement('img'); photo.src = item.image || menuPhotoFor(item); photo.alt = item.name; photo.loading = 'lazy'; image.append(photo); } else { const mark = document.createElement('span'); mark.textContent = item.name.trim().match(/^\S+/u)?.[0] || '•'; mark.setAttribute('aria-hidden', 'true'); image.append(mark); } image.onclick = () => selectItem(item); const photoWrap = document.createElement('div'); photoWrap.className = 'item-photo'; photoWrap.append(image); if (image.querySelector('img')) { const viewBtn = document.createElement('button'); viewBtn.type = 'button'; viewBtn.className = 'image-view-btn'; viewBtn.setAttribute('aria-label', `View image of ${item.name}`); viewBtn.title = 'View image'; viewBtn.innerHTML = IMAGE_VIEWER_ICON; photoWrap.append(viewBtn); } const body = document.createElement('div'); body.className = 'item-body'; body.innerHTML = '<h3></h3><p></p><div class="item-footer"><strong class="price"></strong><button class="primary" type="button">Add</button></div>'; body.querySelector('h3').textContent = item.name; body.querySelector('p').textContent = item.description || 'Made fresh to order'; body.querySelector('.price').textContent = peso(item.price); body.querySelector('button').onclick = (event) => addToCart(item, 1, event?.currentTarget || body.querySelector('button')); const addButton = body.querySelector('button'); applyOutOfStockCard(article, item, image, addButton); article.append(photoWrap, body); return article; })); }
+    function cartPlusLimit(item) { const current = state.menu.find((candidate) => candidate.id === item.id) || item; if (!stockVerified(current)) return 0; const limit = availableQuantity(current); return limit === null ? 0 : Math.min(99, limit); }
+    function renderCart() { if (clampCartToStock()) renderItems(); const items = [...state.cart.values()]; $('order-lines').replaceChildren(...items.map((item) => { const line = document.createElement('div'); line.className = 'line'; line.innerHTML = '<div><strong></strong><br /><small></small></div><div class="quantity"><button data-action="minus">-</button><span></span><button data-action="plus">+</button><button data-action="remove">Remove</button></div><strong></strong>'; line.querySelector('div strong').textContent = item.name; line.querySelector('small').textContent = `${item.category} // ${peso(item.price)} each`; line.querySelector('.quantity span').textContent = item.quantity; line.querySelectorAll('button').forEach((button) => { button.onclick = () => { if (button.dataset.action === 'plus') { const cap = cartPlusLimit(item); if (item.quantity + 1 > cap) { notice('order-notice', `Only ${cap} ${item.name} available.`); renderItems(); return; } item.quantity = Math.min(99, item.quantity + 1); } if (button.dataset.action === 'minus') item.quantity -= 1; if (button.dataset.action === 'remove' || item.quantity < 1) state.cart.delete(item.id); renderCart(); }; }); line.querySelectorAll('strong')[1].textContent = peso(item.price * item.quantity); return line; })); const menuLines = items.map((item) => { const line = document.createElement('div'); line.className = 'menu-order-line'; const name = document.createElement('strong'); name.textContent = item.name; const details = document.createElement('small'); details.textContent = `${item.category} // ${item.quantity} × ${peso(item.price)}`; const amount = document.createElement('strong'); amount.textContent = peso(item.price * item.quantity); const row = document.createElement('div'); row.className = 'summary-row'; row.append(name, amount); line.append(row, details); return line; }); $('menu-order-lines').replaceChildren(...menuLines); $('subtotal').textContent = peso(total()); $('total').textContent = peso(total()); $('menu-subtotal').textContent = peso(total()); $('menu-total').textContent = peso(total()); const quantity = items.reduce((sum, item) => sum + item.quantity, 0); $('menu-cart-count').textContent = `(${quantity})`; }
+    function renderReview() { $('review-lines').innerHTML = [...state.cart.values()].map((item) => `<div class="line"><span>${item.category} // ${item.name}<br /><small>${item.quantity} × ${peso(item.price)}</small></span><strong>${peso(item.price * item.quantity)}</strong></div>`).join(''); $('review-summary').innerHTML = `<div class="summary-row"><span>Subtotal</span><strong>${peso(total())}</strong></div><div class="summary-row"><span>Discount</span><strong>None</strong></div><div class="summary-row"><span>Tax / VAT</span><strong>Not configured</strong></div><div class="summary-row grand"><span>Total</span><strong>${peso(total())}</strong></div>`; }
+    function renderReceipt(order) {
+      const payment = order.payment || {};
+      const cashReceived = order.cash_received ?? payment.cash_received;
+      const change = order.change ?? payment.change;
+      const amountPaid = cashReceived !== undefined ? cashReceived : payment.status === 'PAID' ? order.total : undefined;
+      $('receipt').innerHTML = `
+        <div class="receipt-header">
+          <strong class="receipt-brand">The Byte Bistro</strong>
+          <p class="receipt-caption">Customer copy | Demo receipt</p>
+          <div class="receipt-meta"><span>Date / time</span><strong>${new Date(order.created_at).toLocaleString()}</strong></div>
+          <div class="receipt-meta"><span>Order no.</span><strong>${order.order_number}</strong></div>
+          <div class="receipt-meta"><span>Order type</span><strong>${order.order_type || state.orderType}</strong></div>
+        </div>
+        <div class="receipt-section">
+          <h4>Items</h4>
+          <div class="receipt-items">${order.items.map((item) => `<div class="receipt-line"><div><strong>${item.name}</strong><span class="receipt-line-detail">${item.category} | ${item.quantity} × ${peso(item.unit_price)}</span></div><strong class="receipt-line-total">${peso(item.subtotal)}</strong></div>`).join('')}</div>
+        </div>
+        <div class="receipt-section receipt-totals">
+          <div class="receipt-row"><span>Subtotal</span><strong>${peso(order.subtotal)}</strong></div>
+          <div class="receipt-row"><span>Discount</span><strong>${order.discount ? `-${peso(order.discount)}` : 'None'}</strong></div>
+          <div class="receipt-row"><span>${order.tax ? 'VAT 12%' : 'VAT / Tax'}</span><strong>${order.tax ? peso(order.tax) : 'Not configured'}</strong></div>
+          <div class="receipt-row receipt-grand"><span>Total</span><strong>${peso(order.total)}</strong></div>
+        </div>
+        <div class="receipt-section receipt-payment">
+          <h4>Payment</h4>
+          <div class="receipt-row"><span>Method</span><strong>${payment.method || state.payment}</strong></div>
+          <div class="receipt-row"><span>Status</span><strong>${payment.status || 'Not available'}</strong></div>
+          <div class="receipt-row"><span>Reference</span><strong>${payment.transaction_id || 'Not available'}</strong></div>
+          ${amountPaid !== undefined ? `<div class="receipt-row"><span>Amount paid</span><strong>${peso(amountPaid)}</strong></div>` : ''}
+          ${change !== undefined ? `<div class="receipt-row"><span>Change</span><strong>${peso(change)}</strong></div>` : ''}
+        </div>
+        <p class="receipt-thanks">Salamat! Thank you for ordering.</p>`;
+    }
+    async function refreshPlaced() { if (!state.order) return; try { const result = await request(`/api/customer-display/orders/${encodeURIComponent(state.order.order_number)}`); const order = result.order; state.order = { ...state.order, ...order }; $('placed-status').textContent = order.status; $('placed-preparing').textContent = ['PREPARING', 'READY', 'RECEIVED'].includes(order.status) ? 'Active' : 'Waiting'; $('placed-ready').textContent = ['READY', 'RECEIVED'].includes(order.status) ? 'Ready' : 'Waiting'; $('waiting-message').textContent = order.status === 'READY' ? 'Your order is ready for pickup.' : 'Please wait while we prepare your order.'; } catch (error) { } }
+    function key() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`; }
+    async function submitPayment() { if (!state.payment || !state.cart.size) return notice('payment-notice', 'Select a payment method and add items first.'); $('pay-now').disabled = true; try { const payload = { source:'KIOSK', orderType:state.orderType, items:[...state.cart.values()].map((item) => ({ item_id:item.id, quantity:item.quantity })), total:total(), paymentCategory:state.payment, paymentProvider:state.payment, idempotencyKey:key() }; const cash = ['CASH', 'CASH COUNTER'].includes(state.payment); const result = await request(cash ? '/api/orders/cash-intent' : '/api/payments', { method:'POST', body:JSON.stringify(payload) }); if (cash) { state.order = result.order; notice('payment-notice', 'Awaiting cashier confirmation in POS. Cash is not marked paid by the kiosk.', false); } else { let payment = result.payment; const started = Date.now(); while (payment.paymentStatus !== 'PAID') { if (Date.now() - started > 120000) throw new Error('Payment confirmation timed out.'); await new Promise((resolve) => setTimeout(resolve, 3000)); payment = (await request(`/api/payments/${encodeURIComponent(payment.payment_id)}/status`)).payment; if (['PAYMENT_FAILED', 'PAYMENT_CANCELLED', 'PAYMENT_EXPIRED'].includes(payment.paymentStatus)) throw new Error(`Payment ${payment.paymentStatus.toLowerCase()}.`); } state.order = (await request('/api/orders', { method:'POST', body:JSON.stringify({ ...payload, paymentId:payment.payment_id }) })).order; } $('placed-heading').textContent = cash ? 'Order received' : 'Order placed'; $('placed-number').textContent = `#${state.order.order_number} // Queue ${state.order.queue_number}`; $('placed-status').textContent = state.order.status; renderReceipt(state.order); show('placed-screen'); clearInterval(state.poll); state.poll = setInterval(refreshPlaced, 5000); } catch (error) { notice('payment-notice', error.message); } finally { $('pay-now').disabled = false; } }
+    const menuVideo = $('menu-background-video');
+    const menuVideoToggle = $('menu-video-toggle');
+    const menuVideoLabel = $('menu-video-label');
+    const menuVideoHome = menuVideo?.parentNode || null;
+    const menuVideoAnchor = menuVideo?.nextSibling || null;
+    const menuToggleHome = menuVideoToggle?.parentNode || null;
+    const menuToggleAnchor = menuVideoToggle?.nextSibling || null;
+    if (menuVideo && menuVideoToggle) {
+      menuVideoToggle.addEventListener('click', async () => {
+        const enabled = !$('menu-screen').classList.contains('is-video-mode');
+        $('menu-screen').classList.toggle('is-video-mode', enabled);
+        document.body.classList.toggle('menu-video-active', enabled);
+        if (enabled) {
+          // Move fixed layers to body so scrolling/animated menu containers cannot move them.
+          document.body.append(menuVideo, menuVideoToggle);
+        } else {
+          menuVideo.pause();
+          menuVideo.currentTime = 0;
+          if (menuVideoHome) menuVideoHome.insertBefore(menuVideo, menuVideoAnchor && menuVideoAnchor.parentNode === menuVideoHome ? menuVideoAnchor : null);
+          if (menuToggleHome) menuToggleHome.insertBefore(menuVideoToggle, menuToggleAnchor && menuToggleAnchor.parentNode === menuToggleHome ? menuToggleAnchor : null);
+        }
+        menuVideoToggle.setAttribute('aria-pressed', String(enabled));
+        menuVideoToggle.setAttribute('aria-label', enabled ? 'Turn off video background' : 'Turn on video background');
+        if (menuVideoLabel) menuVideoLabel.textContent = enabled ? 'White background' : 'Video background';
+        if (enabled) {
+          menuVideo.load();
+          try { await menuVideo.play(); } catch (error) { console.warn('Menu background video could not autoplay:', error); }
+        }
+      });
+    }
+    document.querySelectorAll('[data-order-type]').forEach((button) => button.onclick = async () => { state.orderType = button.dataset.orderType; try { const result = await request('/api/menu'); state.menu = result.items || []; if (!state.menu.length) throw new Error('Menu is empty.'); state.category = state.menu[0].category; $('order-type').textContent = state.orderType; renderCategories(); renderItems(); show('menu-screen'); } catch (error) { notice('start-notice', error.message); } });
+    $('menu-cart').onclick = () => { renderCart(); show('order-screen'); }; $('back-menu').onclick = async () => { await refreshMenuStock(); if (clampCartToStock()) renderCart(); show('menu-screen'); }; $('item-minus').onclick = () => { state.quantity = Math.max(1, state.quantity - 1); $('item-quantity').textContent = state.quantity; }; $('item-plus').onclick = () => { const current = state.selected ? (state.menu.find((item) => item.id === state.selected.id) || state.selected) : null; const limit = current ? availableQuantity(current) : null; const cap = limit === null ? 99 : Math.min(99, limit); const inCart = current ? cartQuantity(current.id) : 0; const maxNew = Math.max(1, cap - inCart); state.quantity = Math.min(cap === 0 ? 1 : maxNew, Math.min(99, state.quantity + 1)); $('item-quantity').textContent = state.quantity; }; $('add-item').onclick = async () => { const selected = state.selected; if (!selected || isOutOfStock(selected)) { if (selected) { await refreshMenuStock(selected); renderItems(); notice('menu-notice', `${selected.name || 'This item'} is out of stock.`); } show('menu-screen'); return; } const added = await guardedAddToCart(selected, state.quantity); show('menu-screen'); if (!added) return; }; $('add-more').onclick = async () => { await refreshMenuStock(); show('menu-screen'); }; $('clear-order').onclick = () => { state.cart.clear(); renderCart(); }; $('review-order').onclick = async () => { if (!state.cart.size) return notice('order-notice', 'Add an item before reviewing.'); await refreshMenuStock(); const removed = []; const trimmed = []; state.cart.forEach((line) => { const current = state.menu.find((item) => item.id === line.id) || line; if (isOutOfStock(current)) { state.cart.delete(line.id); removed.push(current.name || line.name); return; } const limit = availableQuantity(current); if (limit !== null && line.quantity > limit) { if (limit <= 0) { state.cart.delete(line.id); removed.push(current.name || line.name); } else { line.quantity = limit; state.cart.set(line.id, line); trimmed.push(`${current.name} (max ${limit})`); } } }); renderCart(); renderItems(); if (removed.length) { if (!state.cart.size) { show('menu-screen'); return notice('menu-notice', `${removed.join(', ')} ${removed.length > 1 ? 'are' : 'is'} out of stock and ${removed.length > 1 ? 'were' : 'was'} removed from your cart.`); } notice('order-notice', `${removed.join(', ')} ${removed.length > 1 ? 'are' : 'is'} out of stock and ${removed.length > 1 ? 'were' : 'was'} removed from your cart.`); } if (trimmed.length) notice('order-notice', `Updated to available stock: ${trimmed.join(', ')}.`); renderReview(); show('review-screen'); }; $('edit-order').onclick = () => show('order-screen'); $('review-add').onclick = async () => { await refreshMenuStock(); show('menu-screen'); }; $('to-payment').onclick = () => show('payment-screen'); document.querySelectorAll('[data-payment]').forEach((button) => button.onclick = () => { state.payment = button.dataset.payment; document.querySelectorAll('[data-payment]').forEach((candidate) => candidate.classList.toggle('selected', candidate === button)); }); $('payment-back').onclick = () => show('review-screen'); $('pay-now').onclick = submitPayment; $('new-order').onclick = () => { state.cart.clear(); state.order = null; state.payment = ''; clearInterval(state.poll); show('start-screen'); }; if ($('promo-order')) $('promo-order').onclick = () => { const items = $('items'); if (items) items.scrollIntoView({ behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start' }); }; renderCart();
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    if (finePointer.matches && !reducedMotion.matches) {
+      const pointerGlow = document.createElement('div');
+      pointerGlow.className = 'pointer-glow';
+      pointerGlow.setAttribute('aria-hidden', 'true');
+      document.body.append(pointerGlow);
+      document.documentElement.classList.add('has-pointer-glow');
+      let pointerFrame = 0;
+      let pointerX = 0;
+      let pointerY = 0;
+      window.addEventListener('pointermove', (event) => {
+        if (event.pointerType === 'touch') return;
+        pointerX = event.clientX;
+        pointerY = event.clientY;
+        if (pointerFrame) return;
+        pointerFrame = window.requestAnimationFrame(() => {
+          pointerGlow.style.transform = `translate3d(${pointerX}px,${pointerY}px,0) translate(-50%,-50%)`;
+          pointerFrame = 0;
+        });
+      }, { passive:true });
+      document.addEventListener('pointerover', (event) => {
+        pointerGlow.classList.toggle('is-interactive', Boolean(event.target.closest('button,a,[role="button"],.item')));
+      }, { passive:true });
+      document.addEventListener('pointerout', (event) => {
+        if (!event.relatedTarget) pointerGlow.classList.remove('is-interactive');
+      }, { passive:true });
+    }
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => entries.forEach((entry) => { if (entry.isIntersecting) { entry.target.classList.add('is-visible'); observer.unobserve(entry.target); } }), { threshold:.12 });
+      document.querySelectorAll('.menu-hero,.category-rail,.menu-order,.order-type-copy').forEach((element) => { element.classList.add('reveal'); observer.observe(element); });
+    }
+/* --- Subtle 3D tilt for the existing menu cards (.item) ---------------
+       One delegated listener set on the existing #items grid, so every card is
+       covered (including cards re-rendered when the category changes) without
+       adding a listener per card. Only three CSS custom properties are written
+       on the hovered card, and the rAF loop only runs while the card is
+       settling, so there is no idle work. Layout is never touched: the values
+       feed translate/rotate only, so the card keeps its exact size and its Add
+       button keeps its hit area. */
+    const cardGrid = $('items');
+    const cardMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (cardGrid && finePointer.matches) {
+      const cardMaxTilt = 4;          // degrees - deliberately restrained
+      const cardMaxLift = 6;          // px
+      const cardFollow = 0.14;        // per-frame easing toward the pointer
+      let cardTarget = null;
+      let cardFrame = 0;
+      let cardPointerX = 0;
+      let cardPointerY = 0;
+      let cardTiltX = 0;              // current eased rotation
+      let cardTiltY = 0;
+
+      function cardPaint() {
+        cardFrame = 0;
+        const card = cardTarget;
+        if (!card || !card.isConnected) return;
+        const box = card.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        const aimX = ((cardPointerY - box.top) / box.height - 0.5) * 2 * cardMaxTilt;
+        const aimY = ((cardPointerX - box.left) / box.width - 0.5) * 2 * cardMaxTilt;
+        cardTiltX += (aimX - cardTiltX) * cardFollow;
+        cardTiltY += (aimY - cardTiltY) * cardFollow;
+        card.style.setProperty('--tilt-x', cardTiltX.toFixed(2) + 'deg');
+        card.style.setProperty('--tilt-y', cardTiltY.toFixed(2) + 'deg');
+        card.style.setProperty('--card-lift', cardMaxLift + 'px');
+        if (Math.abs(aimX - cardTiltX) > 0.02 || Math.abs(aimY - cardTiltY) > 0.02) {
+          cardFrame = requestAnimationFrame(cardPaint);
+        }
+      }
+
+      function cardSettle(card) {
+        if (!card || card === cardTarget) {
+          if (cardFrame) { cancelAnimationFrame(cardFrame); cardFrame = 0; }
+          cardTiltX = 0;
+          cardTiltY = 0;
+          cardTarget = null;
+        }
+        if (!card) return;
+        // is-settling keeps the declarations in place so the card eases back to
+        // rest; the class and properties are then removed entirely.
+        card.classList.remove('is-tilting');
+        card.classList.add('is-settling');
+        card.style.setProperty('--tilt-x', '0deg');
+        card.style.setProperty('--tilt-y', '0deg');
+        card.style.setProperty('--card-lift', '0px');
+        window.setTimeout(() => {
+          card.classList.remove('is-settling');
+          card.style.removeProperty('--tilt-x');
+          card.style.removeProperty('--tilt-y');
+          card.style.removeProperty('--card-lift');
+        }, 460);
+      }
+
+      cardGrid.addEventListener('pointerover', (event) => {
+        if (event.pointerType === 'touch' || cardMotion.matches) return;
+        const card = event.target.closest('.item');
+        if (!card || card === cardTarget) return;
+        cardSettle(cardTarget);
+        cardTarget = card;
+        cardTiltX = 0;
+        cardTiltY = 0;
+        cardPointerX = event.clientX;
+        cardPointerY = event.clientY;
+        card.classList.add('is-tilting');
+        cardPaint();
+      }, { passive: true });
+
+      cardGrid.addEventListener('pointermove', (event) => {
+        if (event.pointerType === 'touch' || cardMotion.matches) return;
+        if (!cardTarget || !cardTarget.isConnected) return;
+        if (event.target.closest('.item') !== cardTarget) return;
+        cardPointerX = event.clientX;
+        cardPointerY = event.clientY;
+        if (!cardFrame) cardFrame = requestAnimationFrame(cardPaint);
+      }, { passive: true });
+
+      const cardRelease = (event) => {
+        if (!cardTarget) return;
+        if (event && event.relatedTarget && cardTarget.contains(event.relatedTarget)) return;
+        cardSettle(cardTarget);
+      };
+
+      // pointerleave covers the pointer leaving the grid, pointerout covers a
+      // move straight from one card to another.
+      cardGrid.addEventListener('pointerleave', () => cardRelease(), { passive: true });
+      cardGrid.addEventListener('pointerout', (event) => cardRelease(event), { passive: true });
+
+      // Honour a live change to the reduced-motion preference.
+      cardMotion.addEventListener('change', () => {
+        if (cardMotion.matches) cardSettle(cardTarget);
+      });
+    }
+    /* --- Hero logo video playback (welcome/hero section only) -------------
+       The video plays only while the large hero/logo section is on screen. An
+       IntersectionObserver fires immediately on observe(), so the very first
+       callback already reflects the initial state - the video starts on its own
+       as soon as the page opens with the hero visible, with no scroll and no
+       click needed.
+       Later callbacks only arrive when the section crosses the viewport
+       boundary, so it is never restarted while it stays visible, and
+       currentTime is never touched, so it always resumes where it paused. */
+    const logoBand = $('start-screen');
+    const logoClip = $('logo-video-el');
+    if (logoBand && logoClip) {
+      const logoCalm = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let logoVisible = false;
+      const logoSync = () => {
+        if (logoCalm.matches || !logoVisible) { logoClip.pause(); return; }
+        // Guarded so a repeated callback resumes the clip but never restarts it.
+        if (logoClip.paused) logoClip.play().catch(() => { /* autoplay refused: still logo shows */ });
+      };
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          logoVisible = entries[entries.length - 1].isIntersecting;
+          logoSync();
+        }, { threshold: 0 }).observe(logoBand);
+      } else {
+        logoVisible = true;
+        logoSync();
+      }
+      logoCalm.addEventListener('change', logoSync);
+    }
+    // --- Tap-to-view image viewer (replaces the old hover preview) --------
+    // One delegated listener set, one shared centered modal. The per-card eye
+    // button is created inside renderItems(); clicks there open the modal with
+    // that card's own photo. Hover never opens anything.
+    const imageViewer = document.querySelector('.image-viewer');
+    const imageViewerPhoto = imageViewer ? imageViewer.querySelector('img') : null;
+    let imageViewerOpener = null;
+    let imageViewerCloseTimer = null;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function imageViewerVisible() { return Boolean(imageViewer && imageViewer.classList.contains('open')); }
+
+    function openImageViewer(src, alt, opener) {
+      if (!imageViewer || !imageViewerPhoto || !src) return;
+      if (imageViewerCloseTimer) { window.clearTimeout(imageViewerCloseTimer); imageViewerCloseTimer = null; }
+      imageViewerPhoto.src = src;
+      imageViewerPhoto.alt = alt || '';
+      imageViewer.setAttribute('aria-hidden', 'false');
+      imageViewerOpener = opener || null;
+      imageViewer.classList.remove('closing');
+      imageViewer.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeImageViewer(returnFocus = true) {
+      if (!imageViewer || !imageViewerVisible()) return;
+      const opener = imageViewerOpener;
+      imageViewer.classList.remove('open');
+      imageViewer.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      if (reduceMotion.matches) {
+        imageViewerOpener = null;
+        if (returnFocus && opener && document.contains(opener)) opener.focus();
+        return;
+      }
+      imageViewer.classList.add('closing');
+      if (imageViewerCloseTimer) window.clearTimeout(imageViewerCloseTimer);
+      imageViewerCloseTimer = window.setTimeout(() => {
+        imageViewer.classList.remove('closing');
+        imageViewerCloseTimer = null;
+      }, 230);
+      imageViewerOpener = null;
+      if (returnFocus && opener && document.contains(opener)) opener.focus();
+    }
+
+    if (imageViewer && imageViewerPhoto) {
+      imageViewer.addEventListener('click', (event) => {
+        // Backdrop click closes; clicking the photo itself must not close.
+        if (event.target === imageViewer) closeImageViewer(true);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && imageViewerVisible()) { event.stopPropagation(); closeImageViewer(true); }
+      });
+      document.addEventListener('click', (event) => {
+        const viewButton = event.target && event.target.closest ? event.target.closest('.image-view-btn') : null;
+        if (!viewButton) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const card = viewButton.closest('.item');
+        const photo = card ? card.querySelector('.item-image img') : null;
+        const src = photo ? (photo.currentSrc || photo.src) : null;
+        if (src) openImageViewer(src, photo.alt || '', viewButton);
+      });
+    }
+  </script>
+</body>
+</html>

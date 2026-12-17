@@ -1,0 +1,46 @@
+﻿# Dependencies and build output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Local secrets and environment files (keep safe templates only)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Runtime data, logs, backups, and temporary files
+backend/data/
+**/logs/
+*.log
+*.tmp
+backups/
+**/*backup*
+**/*.bak
+**/*.bak.*
+**/*.pre-fix.bak
+**/*.original-*.mp4
+
+# Local-only submission archives and diagnostic artifacts
+CLASSROOM_SUBMISSION_2026-12-16/
+CLASSROOM_SUBMISSION_2026-12-16.zip
+/*.png
+*.diff
+codes.txt
+backend-orders.json
+backend-menu.json
+kong-orders.json
+kong-menu.json
+
+# Editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary backend diagnostics
+backend/_chk.js
+backend/step*-test.js
+backend/step*-verify.js

@@ -1,0 +1,13 @@
+{
+  "name": "byte-bistro-inventory-service",
+  "version": "0.1.0",
+  "description": "Inventory microservice for Byte Bistro - ERPNext integration and stock management",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

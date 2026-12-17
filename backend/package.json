@@ -1,12 +1,13 @@
 {
-  "name": "geek-restaurant-backend",
+  "name": "byte-bistro-backend",
   "private": true,
   "version": "0.1.0",
-  "description": "Development API boundary for the Geek Restaurant kiosk, POS, KDS, and customer display.",
+  "description": "Development API boundary for the Byte Bistro kiosk, POS, KDS, and customer display.",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/erpnextPos.test.js"
   },
   "engines": {
     "node": ">=20"

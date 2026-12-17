@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Byte Bistro Sales Reports</title>
+<style>
+:root{--ink:#0B0B0B;--paper:#F5F0E8;--cream:#E8E1D6;--red:#9B1D18;--orange:#EE6D1C;--glow:#FFB326;--stone:#6B6B66;--line:rgba(107,107,102,.35);--green:#275f4a}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,'Times New Roman',serif}
+header{padding:1.3rem clamp(1rem,4vw,4rem);background:var(--ink);color:var(--paper);border-bottom:4px solid var(--orange);display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.eyebrow{margin:0 0 .3rem;color:var(--glow);font:700 .72rem 'Courier New',monospace;letter-spacing:.12em;text-transform:uppercase}
+h1{margin:0;font-size:clamp(1.7rem,3vw,2.7rem)}header a{color:var(--paper);border:1px solid var(--stone);padding:.65rem .85rem;text-decoration:none;font:700 .75rem 'Courier New',monospace}
+main{width:min(1200px,100%);margin:auto;padding:1.4rem clamp(1rem,4vw,2rem) 3rem}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+button{padding:.7rem .9rem;border:0;background:var(--red);color:white;cursor:pointer;font:700 .75rem 'Courier New',monospace}
+#status{color:var(--stone);font:.75rem 'Courier New',monospace}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.8rem;margin:1rem 0}
+.metric{padding:1rem;background:var(--cream);border-top:4px solid var(--orange)}
+.metric small{display:block;color:var(--stone);font:700 .7rem 'Courier New',monospace;text-transform:uppercase}
+.metric strong{display:block;margin-top:.45rem;font:700 clamp(1.4rem,3vw,2rem) 'Courier New',monospace}
+h2{font-size:1.5rem;margin:1.8rem 0 .8rem}
+.table-wrap{overflow-x:auto;background:var(--cream);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;min-width:700px}
+th,td{text-align:left;padding:.8rem;border-bottom:1px solid var(--line);font-size:.88rem}
+th{background:var(--ink);color:var(--paper);font:700 .7rem 'Courier New',monospace;text-transform:uppercase}
+td.money{text-align:right;font-family:'Courier New',monospace;font-weight:700}
+.pill{display:inline-block;padding:.25rem .45rem;background:var(--green);color:white;font:700 .65rem 'Courier New',monospace}
+.note{color:var(--stone);font:.75rem/1.5 'Courier New',monospace;margin-top:1rem}
+.empty{padding:1.4rem;color:var(--stone);font:.8rem 'Courier New',monospace}
+@media(max-width:600px){header{align-items:flex-start}main{padding-top:1rem}}
+</style>
+</head>
+<body>
+<header><div><p class="eyebrow">Byte Bistro // cashier console</p><h1>Sales Reports</h1></div><a href="/pos.html">← Back to POS</a></header>
+<main>
+<div class="toolbar"><div><strong>All-time transaction summary</strong><div id="status">Connecting to backend…</div></div><button id="refresh" type="button">Refresh Report</button></div>
+<section class="metrics" aria-label="Sales summary">
+<div class="metric"><small>Total paid sales</small><strong id="sales">₱0.00</strong></div>
+<div class="metric"><small>Paid transactions</small><strong id="count">0</strong></div>
+<div class="metric"><small>Cash sales</small><strong id="cash">₱0.00</strong></div>
+<div class="metric"><small>Average order value</small><strong id="average">₱0.00</strong></div>
+</section>
+<h2>Transaction History</h2>
+<div class="table-wrap"><table><thead><tr><th>Order</th><th>Date / Time</th><th>Items</th><th>Payment</th><th>Order Status</th><th style="text-align:right">Total</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Loading transactions…</td></tr></tbody></table></div>
+<p class="note">Sales totals include orders marked PAID only. This report reads the current restaurant backend records; it does not create or modify orders or payments.</p>
+</main>
+<script>
+const peso=value=>'₱'+new Intl.NumberFormat('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value||0));
+const esc=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+const orderNo=o=>o.order_number||o.orderNumber||o.id||'—';
+const status=o=>o.orderStatus||o.order_status||o.status||'NEW';
+const payStatus=o=>o.paymentStatus||o.payment_status||o.payment?.status||'UNPAID';
+const method=o=>o.paymentMethod||o.payment_method||o.payment?.method||'—';
+const total=o=>Number(o.total??o.grandTotal??o.items?.reduce((s,i)=>s+Number(i.subtotal??i.line_total??Number(i.unit_price??i.unitPrice??i.price??0)*Number(i.quantity||0)),0)??0);
+async function loadReport(){
+ const statusEl=document.getElementById('status'),rows=document.getElementById('rows');
+ statusEl.textContent='Refreshing…';
+ try{
+  const response=await fetch('/api/orders?view=pos',{headers:{Accept:'application/json'},cache:'no-store'});
+  if(!response.ok)throw new Error('Backend returned '+response.status);
+  const result=await response.json();
+  const orders=Array.isArray(result)?result:(result.orders||[]);
+  const paid=orders.filter(o=>payStatus(o)==='PAID');
+  const sales=paid.reduce((sum,o)=>sum+total(o),0);
+  const cash=paid.filter(o=>String(method(o)).toUpperCase()==='CASH').reduce((sum,o)=>sum+total(o),0);
+  document.getElementById('sales').textContent=peso(sales);
+  document.getElementById('count').textContent=String(paid.length);
+  document.getElementById('cash').textContent=peso(cash);
+  document.getElementById('average').textContent=peso(paid.length?sales/paid.length:0);
+  const sorted=[...orders].sort((a,b)=>new Date(b.createdAt||b.created_at||0)-new Date(a.createdAt||a.created_at||0));
+  rows.innerHTML=sorted.length?sorted.map(o=>{
+   const date=o.createdAt||o.created_at;
+   const itemCount=(o.items||[]).reduce((n,i)=>n+Number(i.quantity||0),0);
+   return '<tr><td><strong>'+esc(orderNo(o))+'</strong><br><small>'+esc(o.queue_number||o.queueNumber||'')+'</small></td><td>'+esc(date?new Date(date).toLocaleString():'—')+'</td><td>'+itemCount+' item(s)</td><td>'+esc(method(o))+'<br><span class="pill">'+esc(payStatus(o))+'</span></td><td>'+esc(status(o))+'</td><td class="money">'+peso(total(o))+'</td></tr>';
+  }).join(''):'<tr><td colspan="6" class="empty">No transactions are available.</td></tr>';
+  statusEl.textContent='Backend connected • Updated '+new Date().toLocaleTimeString();
+ }catch(error){statusEl.textContent='Unable to load report: '+error.message;rows.innerHTML='<tr><td colspan="6" class="empty">Could not retrieve transaction records. Check the backend connection and refresh.</td></tr>';}
+}
+document.getElementById('refresh').addEventListener('click',loadReport);
+loadReport();
+</script>
+</body>
+</html>

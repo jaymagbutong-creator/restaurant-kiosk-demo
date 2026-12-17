@@ -1,0 +1,19 @@
+services:
+  kong:
+    image: kong:3.8
+    container_name: byte-bistro-kong
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 127.0.0.1:8001
+      KONG_ADMIN_GUI_LISTEN: off
+      KONG_LOG_LEVEL: notice
+    ports:
+      - "8000:8000"
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ./kong.yml:/kong/kong.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

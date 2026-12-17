@@ -1,2 +1,6 @@
 .env
 node_modules/
+
+# Runtime order/payment/idempotency store (created by the backend, never committed)
+data/
+*.tmp

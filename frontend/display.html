@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Byte Bistro Customer Display</title>
+  <style>
+    /* Design tokens copied verbatim from the KDS so both screens share one design language. */
+    :root {
+      --ink: #0B0B0B;
+      --paper: #F5F0E8;
+      --cream: #E8E1D6;
+      --operational-red: #9B1D18;
+      --signal-red: #C53227;
+      --orange: #EE6D1C;
+      --glow: #FFB326;
+      --stone: #6B6B66;
+      --line: rgba(107, 107, 102, .45);
+      --green: #275f4a;
+    }
+
+    /* Screen only: this display is never operated by touch. */
+    * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+    html, body { pointer-events: none; }
+    body { margin: 0; min-width: 900px; color: var(--ink); background: var(--paper); font-family: Georgia, 'Times New Roman', serif; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 2rem; color: var(--paper); background: var(--ink); border-bottom: 5px solid var(--orange); }
+    .eyebrow { margin: 0 0 .25rem; color: var(--glow); font: 700 .7rem 'Courier New', monospace; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 2.2rem; letter-spacing: -.04em; }
+    .system-status { display: flex; align-items: center; gap: .5rem; font: 700 .75rem 'Courier New', monospace; text-transform: uppercase; }
+    .system-status::before { width: .7rem; height: .7rem; content: ''; background: var(--glow); border-radius: 50%; }
+    .system-status.offline::before { background: var(--signal-red); }
+  /* Queue board. The lane treatment (cream surface + coloured top rule) and the
+       typography come from the KDS, so both screens read as one system. */
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 1rem 2rem 2rem; }
+    .lane { display: flex; flex-direction: column; min-height: calc(100vh - 8.5rem); background: var(--cream); border-top: 5px solid var(--operational-red); }
+    .lane.preparing { border-top-color: var(--orange); }
+    .lane.ready { border-top-color: var(--green); }
+    .lane-header { display: flex; align-items: baseline; justify-content: space-between; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
+    .lane-header h2 { margin: 0; font-size: 1.5rem; letter-spacing: .02em; text-transform: uppercase; }
+    .lane-header span { color: var(--stone); font: 700 .75rem 'Courier New', monospace; }
+    .lane-orders { display: grid; gap: .75rem; padding: .75rem; align-content: start; overflow-y: auto; }
+    /* Order numbers only - no items, quantities, prices, totals, payment or customer data.
+       Bare black text: no border, no card, no background box. Sized to stay readable
+       from a TV while packing more rows into each lane. */
+    .queue-number { padding: .35rem .25rem; text-align: center; color: #000; background: none; border: 0; font: 700 clamp(1.5rem, 2.4vw, 2.25rem)/1.1 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; overflow-wrap: anywhere; }
+    .empty { padding: 1.2rem; color: var(--stone); font: .75rem 'Courier New', monospace; text-transform: uppercase; }
+    @media (max-width: 1100px) { body { min-width: 0; } header { padding-left: 1rem; padding-right: 1rem; } .board { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 1rem; padding-right: 1rem; } .lane { min-height: 0; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">Customer display // shared backend</p><h1>The Byte Bistro</h1></div>
+    <div class="system-status" id="system-status">Connecting</div>
+  </header>
+  <main class="board" aria-label="Order queue board">
+    <section class="lane" data-stage="payment">
+      <div class="lane-header"><h2>Payment</h2><span id="count-payment">0</span></div>
+      <div class="lane-orders" id="lane-payment"></div>
+    </section>
+    <section class="lane preparing" data-stage="preparing">
+      <div class="lane-header"><h2>Preparing</h2><span id="count-preparing">0</span></div>
+      <div class="lane-orders" id="lane-preparing"></div>
+    </section>
+    <section class="lane ready" data-stage="ready">
+      <div class="lane-header"><h2>Ready</h2><span id="count-ready">0</span></div>
+      <div class="lane-orders" id="lane-ready"></div>
+    </section>
+  </main>
+  <script>
+    'use strict';
+    // Read-only, screen-only queue board.
+    // One request type only: GET /api/orders (an existing backend endpoint). It
+    // already exposes every order's queue_number, order_number, status and
+    // created_at, so no backend change was needed. Only those four fields are
+    // ever read; items, totals, payment and customer data are ignored entirely.
+    // No buttons, forms, inputs, hover or click behaviour of any kind.
+    const POLL_MS = 5000;
+    const STAGES = ['payment', 'preparing', 'ready'];
+    const $ = (id) => document.getElementById(id);
+
+    // Read-only, screen-only queue board.
+    // One request type only: GET /api/orders (an existing backend endpoint). It
+    // already exposes every order's queue_number, order_number, status, payment.status
+    // and created_at, so no backend change was needed. Only those fields are ever read;
+    // items, totals and customer data are ignored entirely.
+    // No buttons, forms, inputs, hover or click behaviour of any kind.
+    //
+    // Lane assignment:
+    //   PAYMENT  -> orders whose payment is not yet PAID (waiting for payment)
+    //   PREPARING -> orders whose payment IS PAID and status is CONFIRMED or PREPARING
+    //   READY    -> orders whose payment IS PAID and status is READY
+    // Unpaid orders are never shown as PREPARING or READY. CANCELLED orders are hidden.
+
+    const stageFor = (order) => {
+      const paymentStatus = order.payment?.status || order.payment_status || 'UNPAID';
+      const orderStatus = order.status || order.order_status || 'NEW';
+      if (paymentStatus !== 'PAID') return 'payment';
+      if (orderStatus === 'PREPARING') return 'preparing';
+      if (orderStatus === 'READY') return 'ready';
+      if (orderStatus === 'RECEIVED' || orderStatus === 'COMPLETED' || orderStatus === 'CANCELLED') return null;
+      // Paid but not yet preparing (e.g., CONFIRMED) stays in Payment
+      return 'payment';
+    };
+
+    // The project's existing queue-number convention (e.g. A1008).
+    const queueLabel = (order) => order.queue_number || (order.order_number ? 'A' + order.order_number : '');
+
+    function setConnection(connected) {
+      $('system-status').textContent = connected ? 'Backend connected' : 'Connection lost';
+      $('system-status').classList.toggle('offline', !connected);
+    }
+
+    function group(orders) {
+      const lanes = { payment: [], preparing: [], ready: [] };
+      orders.forEach((order) => {
+        const stage = stageFor(order);
+        if (!stage) return;
+        const label = queueLabel(order);
+        if (!label) return;
+        lanes[stage].push({ label, created: new Date(order.created_at || 0).getTime() });
+      });
+      // Queue order: oldest first within each lane.
+      ['payment', 'preparing', 'ready'].forEach((s) => lanes[s].sort((a, b) => a.created - b.created));
+      return lanes;
+    }
+
+    function render(orders) {
+      const lanes = group(orders);
+      STAGES.forEach((stage) => {
+        const container = $('lane-' + stage);
+        const entries = lanes[stage];
+        $('count-' + stage).textContent = entries.length;
+        container.replaceChildren();
+        if (!entries.length) {
+          const empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = 'No orders';
+          container.append(empty);
+          return;
+        }
+        entries.forEach((entry) => {
+          const number = document.createElement('p');
+          number.className = 'queue-number';
+          number.textContent = entry.label;
+          container.append(number);
+        });
+      });
+    }
+
+    async function poll() {
+      try {
+        const response = await fetch('/api/orders', { headers: { Accept: 'application/json' } });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || !body.success) throw new Error('Backend returned ' + response.status);
+        setConnection(true);
+        render(Array.isArray(body.orders) ? body.orders : []);
+      } catch (error) {
+        setConnection(false);
+      }
+    }
+
+    poll();
+    setInterval(poll, POLL_MS);
+  </script>
+</body>
+</html>
